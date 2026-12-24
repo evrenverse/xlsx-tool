@@ -152,20 +152,11 @@ func recalcWithLibreOffice(xlsxPath string) error {
 	replacementPath := replacement.Name()
 	defer os.Remove(replacementPath)
 
-	source, err := os.Open(recalculated)
-	if err != nil {
-		replacement.Close()
-		return fmt.Errorf("open recalculated workbook: %w", err)
-	}
-	_, copyErr := io.Copy(replacement, source)
-	closeSourceErr := source.Close()
+	mergeErr := mergeFormulaCaches(replacement, inputPath, recalculated)
 	syncErr := replacement.Sync()
 	closeReplacementErr := replacement.Close()
-	if copyErr != nil {
-		return fmt.Errorf("copy recalculated workbook: %w", copyErr)
-	}
-	if closeSourceErr != nil {
-		return fmt.Errorf("close recalculated workbook: %w", closeSourceErr)
+	if mergeErr != nil {
+		return fmt.Errorf("take over recalculated values: %w", mergeErr)
 	}
 	if syncErr != nil {
 		return fmt.Errorf("sync recalculated workbook: %w", syncErr)

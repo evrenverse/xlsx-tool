@@ -5,6 +5,12 @@ Versioning and keeps an [Unreleased] section.
 
 ## [Unreleased]
 
+- Keep the workbook as it is on `recalc` and `validate`: only the cached formula
+  results are taken over from LibreOffice. Before, the file was replaced by
+  LibreOffice's own export, which rewrote formula text (`FALSE` to `FALSE()`,
+  `SUM(B1:B1)` to `SUM(B1)`), number formats, colors, fonts, page setup and
+  printer settings.
+
 ## [0.1.0] - 2026-07-24
 
 - Prepare the independent public release.

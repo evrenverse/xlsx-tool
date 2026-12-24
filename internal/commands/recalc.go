@@ -19,10 +19,11 @@ func NewRecalcCmd() *cobra.Command {
 		Long: `Recalculate every formula in the workbook and write the refreshed
 cached values back to the same file.
 
-LibreOffice does the calculation in a private, throwaway profile; the result
-replaces the original atomically, preserving its permissions. Readers that
-only consume cached values — including this tool's own 'read' — see the fresh
-numbers afterwards.
+LibreOffice calculates a copy in a private, throwaway profile; only the results
+are taken over into the workbook, so formula text, formats and every other part
+of the file stay as they are. The file is replaced atomically, preserving its
+permissions. Readers that only consume cached values — including this tool's own
+'read' — see the fresh numbers afterwards.
 
 The exit code covers recalculation only: a missing LibreOffice, a timeout, or
 a copy or write failure. Formula errors such as #VALUE! and unfilled required
