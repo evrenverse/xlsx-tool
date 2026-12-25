@@ -16,6 +16,8 @@ Versioning and keeps an [Unreleased] section.
 - Keep the protection options of a sheet on `write` and `batch`. A protected
   sheet that names no option for formatting cells or inserting and deleting rows
   and columns locks them; the saved sheet allowed them.
+- Recalculate without asking the print service. LibreOffice waited 30 seconds for
+  it on every run on a machine where none answers.
 
 ## [0.1.0] - 2026-07-24
 
