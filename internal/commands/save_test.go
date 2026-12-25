@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,5 +104,41 @@ func TestWriteCommand_UsesAtomicSave_NoTempLeftovers(t *testing.T) {
 		if e.Name() != filepath.Base(path) {
 			t.Errorf("unexpected file in directory after write: %s", e.Name())
 		}
+	}
+}
+
+// A protected sheet names only the options it allows; every other option is
+// locked by default. A written cell must not turn those into allowed ones.
+func TestWriteKeepsTheSheetProtection(t *testing.T) {
+	const protection = `algorithmName="SHA-512" hashValue="aGFzaA==" saltValue="c2FsdA=="` +
+		` spinCount="100000" sheet="1" objects="1" scenarios="1" formatColumns="0"`
+	for name, element := range map[string]string{
+		"empty element": `<sheetProtection ` + protection + `/>`,
+		"end tag":       `<sheetProtection ` + protection + `></sheetProtection>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := testutil.CreateSheetProtectionFixture(t, element)
+
+			var out bytes.Buffer
+			if err := runWrite(path, "Sheet1", "B1", "7", &out); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+
+			if value := testutil.ReadCellValue(t, path, "Sheet1", "B1"); value != "7" {
+				t.Errorf("B1 = %q, want 7", value)
+			}
+			pkg, err := openPackage(path)
+			if err != nil {
+				t.Fatalf("open package: %v", err)
+			}
+			defer pkg.Close()
+			sheet, err := readPart(&pkg.Reader, "xl/worksheets/sheet1.xml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(sheet), "<sheetProtection "+protection) {
+				t.Errorf("protection changed: %s", sheetProtectionTag.Find(sheet))
+			}
+		})
 	}
 }
