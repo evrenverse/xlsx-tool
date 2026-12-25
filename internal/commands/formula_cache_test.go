@@ -330,3 +330,96 @@ func TestSpellOutLineBreaksWritesTheTextAsFormula(t *testing.T) {
 		}
 	}
 }
+
+// withExcelTableNames copies a workbook with the line breaks of its table column
+// names written the way Excel does, as _x000a_. LibreOffice does not read that
+// and takes the name from the header cell.
+func withExcelTableNames(t *testing.T, path string) string {
+	t.Helper()
+	source, err := openPackage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	copied := filepath.Join(t.TempDir(), "excel.xlsx")
+	file, err := os.Create(copied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	writer, replaced := zip.NewWriter(file), false
+	for _, item := range source.File {
+		data, err := readPart(&source.Reader, item.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(item.Name, "xl/tables/") {
+			before := len(data)
+			data = bytes.ReplaceAll(data, []byte("&#xA;"), []byte("_x000a_"))
+			replaced = replaced || len(data) != before
+		}
+		part, err := writer.Create(item.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !replaced {
+		t.Fatal("no table column name with a line break; the test proves nothing")
+	}
+	return copied
+}
+
+// TestRecalcKeepsTableHeadersWithLineBreaks: a formula names a table column by
+// its header text, so a header must stay a text in the calculated copy.
+func TestRecalcKeepsTableHeadersWithLineBreaks(t *testing.T) {
+	if _, err := findLibreOffice(); err != nil {
+		t.Skip("LibreOffice is not installed")
+	}
+	path := filepath.Join(t.TempDir(), "table.xlsx")
+	workbook := excelize.NewFile()
+	for cell, value := range map[string]any{
+		"A3": "Room", "B3": "Price\nper hour", "A4": "Hall\nground floor", "B4": 20, "A5": "Office", "B5": 5,
+	} {
+		if err := workbook.SetCellValue("Sheet1", cell, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workbook.AddTable("Sheet1", &excelize.Table{Range: "A3:B5", Name: "Prices"}); err != nil {
+		t.Fatal(err)
+	}
+	for cell, formula := range map[string]string{
+		"A1": "SUM(Prices[Price\nper hour])", "B1": "LEFT(A4,SEARCH(CHAR(10),A4)-1)",
+	} {
+		if err := workbook.SetCellFormula("Sheet1", cell, formula); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workbook.SaveAs(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := workbook.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path = withExcelTableNames(t, path)
+
+	if err := recalcWithLibreOffice(path); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
+	for cell, want := range map[string]string{"A1": "25", "B1": "Hall"} {
+		if got, err := after.GetCellValue("Sheet1", cell); err != nil || got != want {
+			t.Errorf("%s: value %q, want %q (%v)", cell, got, want, err)
+		}
+	}
+}

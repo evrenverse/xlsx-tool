@@ -6,6 +6,8 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -32,8 +34,11 @@ func (item textItem) String() string {
 // LibreOffice (seen in 26.8) loses the line breaks of a text cell as soon as a
 // formula refers to it: LEN(A1) is short and SEARCH(CHAR(10),A1) fails. It
 // keeps those a formula returns. Write only the copy it calculates this way.
-func spellOutLineBreaks(dst io.Writer, path string) error {
-	workbook, err := openPackage(path)
+//
+// The header cells of tables stay as they are: LibreOffice takes a column name
+// with a line break from them, and a formula that names the column needs it.
+func spellOutLineBreaks(dst io.Writer, workbookPath string) error {
+	workbook, err := openPackage(workbookPath)
 	if err != nil {
 		return fmt.Errorf("open workbook package: %w", err)
 	}
@@ -42,10 +47,18 @@ func spellOutLineBreaks(dst io.Writer, path string) error {
 	if err != nil {
 		return err
 	}
-	return rewriteSheets(dst, &workbook.Reader, func(_ string, data []byte) ([]byte, error) {
+	sheets, err := worksheetParts(&workbook.Reader)
+	if err != nil {
+		return fmt.Errorf("list worksheets: %w", err)
+	}
+	return rewriteSheets(dst, &workbook.Reader, func(name string, data []byte) ([]byte, error) {
+		headers, err := tableHeaders(&workbook.Reader, sheets[name])
+		if err != nil {
+			return nil, err
+		}
 		var out bytes.Buffer
 		var copied int64
-		err := eachCell(data, func(cell sheetCell) error {
+		err = eachCell(data, func(cell sheetCell) error {
 			var text string
 			switch attrValue(cell.attrs, "t") {
 			case "s":
@@ -61,7 +74,8 @@ func spellOutLineBreaks(dst io.Writer, path string) error {
 				}
 				text = inline.Item.String()
 			}
-			if !strings.Contains(text, "\n") {
+			if !strings.Contains(text, "\n") ||
+				slices.ContainsFunc(headers, func(r cellRange) bool { return r.contains(cell) }) {
 				return nil
 			}
 			out.Write(data[copied:cell.from])
@@ -101,6 +115,45 @@ func textFormula(text string) string {
 		}
 	}
 	return strings.Join(parts, "&")
+}
+
+// tableHeaders returns the header rows of the tables on a worksheet.
+func tableHeaders(pkg *zip.Reader, sheetPart string) ([]cellRange, error) {
+	dir, base := path.Split(sheetPart)
+	rels := dir + "_rels/" + base + ".rels"
+	if !slices.ContainsFunc(pkg.File, func(file *zip.File) bool {
+		return strings.EqualFold(file.Name, rels)
+	}) {
+		return nil, nil // a sheet without tables, pictures or links has no such part
+	}
+	tables, err := relatedParts(pkg, sheetPart, "table")
+	if err != nil {
+		return nil, err
+	}
+	var headers []cellRange
+	for _, part := range tables {
+		data, err := readPart(pkg, part)
+		if err != nil {
+			return nil, err
+		}
+		var table struct {
+			Ref        string `xml:"ref,attr"`
+			HeaderRows string `xml:"headerRowCount,attr"`
+		}
+		if err := xml.Unmarshal(data, &table); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", part, err)
+		}
+		if table.HeaderRows == "0" {
+			continue
+		}
+		header, err := parseCellRange(table.Ref)
+		if err != nil {
+			return nil, fmt.Errorf("table range %q: %w", table.Ref, err)
+		}
+		header.toRow = header.fromRow
+		headers = append(headers, header)
+	}
+	return headers, nil
 }
 
 // sharedTexts returns the shared strings of a workbook by index, nil without any.
