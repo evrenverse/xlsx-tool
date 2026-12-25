@@ -13,6 +13,9 @@ Versioning and keeps an [Unreleased] section.
 - Calculate formulas that look for a line break in a text cell. LibreOffice
   drops the break when a formula refers to the cell, so `SEARCH(CHAR(10),A1)`
   came back as an error in a workbook that is right in Excel.
+- Keep the protection options of a sheet on `write` and `batch`. A protected
+  sheet that names no option for formatting cells or inserting and deleting rows
+  and columns locks them; the saved sheet allowed them.
 
 ## [0.1.0] - 2026-07-24
 

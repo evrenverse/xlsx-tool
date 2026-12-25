@@ -26,7 +26,7 @@ func saveAtomic(f *excelize.File, path string) error {
 	// Best-effort cleanup; a no-op once the rename has succeeded.
 	defer os.Remove(tmpName)
 
-	if _, err := f.WriteTo(tmp); err != nil {
+	if err := writeKeepingProtection(tmp, f, path); err != nil {
 		tmp.Close()
 		return fmt.Errorf("write workbook: %w", err)
 	}

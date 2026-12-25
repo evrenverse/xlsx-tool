@@ -416,6 +416,36 @@ func CreateLegacyPasswordProtectedFixture(t *testing.T) string {
 	return path
 }
 
+// CreateSheetProtectionFixture creates a fixture whose sheet carries the given
+// <sheetProtection> element as it stands. Excelize writes every option out, so
+// the raw XML is patched.
+//
+// Layout:
+//
+//	Sheet1: A1="Data" (locked), B1 empty and unlocked
+func CreateSheetProtectionFixture(t *testing.T, element string) string {
+	t.Helper()
+	f := excelize.NewFile()
+	defer f.Close()
+
+	unlocked, err := f.NewStyle(&excelize.Style{Protection: &excelize.Protection{Locked: false}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.SetCellValue("Sheet1", "A1", "Data")
+	f.SetCellStyle("Sheet1", "B1", "B1", unlocked)
+	f.SetSheetDimension("Sheet1", "A1:B1")
+
+	basePath := filepath.Join(t.TempDir(), "base_protection.xlsx")
+	if err := f.SaveAs(basePath); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), "sheet_protection.xlsx")
+	patchXlsxCell(t, basePath, path, "</sheetData>", "</sheetData>"+element)
+	return path
+}
+
 // CreateNamedRangeFixture creates a fixture with defined names (named ranges).
 // Layout:
 //
