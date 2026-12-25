@@ -26,8 +26,10 @@ the compiled CLI as an agent would; unit and fuzz tests cover internal behavior.
 
 Only `recalc` and `validate` cross a process boundary. They invoke a locally
 installed LibreOffice executable with a fresh temporary user profile. The
-workbook is copied into that workspace, recalculated, and published only after
-success; `validate` then checks the result against a baseline.
+workbook is copied into that workspace and recalculated there. Only the cached
+formula results are merged back into the original package, because LibreOffice's
+export rewrites formula text and formats; the file is published only after
+success. `validate` then checks the result against a baseline.
 
 ## Design constraints
 

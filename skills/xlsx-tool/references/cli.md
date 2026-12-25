@@ -47,8 +47,9 @@ successful save.
 xlsx-tool recalc result.xlsx
 ```
 
-Recalculation requires LibreOffice on `PATH` and rewrites the workbook in
-place with refreshed formula caches. Its exit code covers recalculation only:
+Recalculation requires LibreOffice on `PATH` and refreshes the cached formula
+results in place; formula text, formats and everything else in the file stay as
+they are. Its exit code covers recalculation only:
 formula errors and unfilled required cells are content, not failure, and leave
 it at 0. Use `validate` to judge them.
 
