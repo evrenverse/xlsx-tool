@@ -237,3 +237,96 @@ func TestRecalcKeepsTheWorkbook(t *testing.T) {
 		t.Errorf("the styles were rewritten (%v)", err)
 	}
 }
+
+// TestRecalcKeepsLineBreaksOfTexts: LibreOffice drops them when a formula
+// refers to the cell, so a template that splits an address at CHAR(10) got
+// #VALUE! for a total Excel can calculate.
+func TestRecalcKeepsLineBreaksOfTexts(t *testing.T) {
+	if _, err := findLibreOffice(); err != nil {
+		t.Skip("LibreOffice is not installed")
+	}
+	path := filepath.Join(t.TempDir(), "template.xlsx")
+	workbook := excelize.NewFile()
+	long := strings.Repeat("ä \"quoted\" & <text> ", 100) + "\nend"
+	for cell, value := range map[string]string{"A1": "Hall\nMain Street 1", "A2": long} {
+		if err := workbook.SetCellValue("Sheet1", cell, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workbook.SetCellRichText("Sheet1", "A3", []excelize.RichTextRun{
+		{Text: "bold", Font: &excelize.Font{Bold: true}}, {Text: "\nplain"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	formulas := map[string]string{
+		"B1": "LEFT(A1,SEARCH(CHAR(10),A1)-1)", "B2": `SUBSTITUTE(A2,CHAR(10),"|")`, "B3": "LEN(A3)",
+	}
+	for cell, formula := range formulas {
+		if err := workbook.SetCellFormula("Sheet1", cell, formula); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workbook.SaveAs(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := workbook.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := recalcWithLibreOffice(path); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
+	for cell, want := range map[string]string{
+		"A1": "Hall\nMain Street 1", "A2": long, "A3": "bold\nplain",
+		"B1": "Hall", "B2": strings.ReplaceAll(long, "\n", "|"), "B3": "10",
+	} {
+		if got, err := after.GetCellValue("Sheet1", cell); err != nil || got != want {
+			t.Errorf("%s: value %.80q, want %.80q (%v)", cell, got, want, err)
+		}
+	}
+	for _, cell := range []string{"A1", "A2", "A3"} {
+		if formula, err := after.GetCellFormula("Sheet1", cell); err != nil || formula != "" {
+			t.Errorf("%s: the text became the formula %q (%v)", cell, formula, err)
+		}
+	}
+}
+
+func TestSpellOutLineBreaksWritesTheTextAsFormula(t *testing.T) {
+	path := writePackage(t, `<x:worksheet xmlns:x="m"><x:sheetData><x:row r="1">`+
+		`<x:c r="A1" s="3" t="s"><x:v>1</x:v></x:c><x:c r="B1" t="s"><x:v>0</x:v></x:c>`+
+		`<x:c r="C1" t="inlineStr"><x:is><x:t>a "b"&#10;c</x:t></x:is></x:c><x:c r="D1" t="s"><x:v>9</x:v></x:c>`+
+		`</x:row></x:sheetData></x:worksheet>`,
+		map[string]string{
+			"xl/_rels/workbook.xml.rels": strings.Replace(workbookRels, "</Relationships>",
+				`<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`, 1),
+			"xl/sharedStrings.xml": "<sst><si><t>plain</t></si><si><r><t>x\r\n</t></r><r><t>&amp;</t></r><rPh><t>no</t></rPh></si></sst>",
+		})
+	var out bytes.Buffer
+	if err := spellOutLineBreaks(&out, path); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(out.Bytes()), int64(out.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := readPart(reader, "xl/worksheets/sheet1.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<x:c r="A1" s="3"><x:f>&#34;x&#34;&amp;CHAR(10)&amp;&#34;&amp;&#34;</x:f></x:c>`,
+		`<x:c r="B1" t="s"><x:v>0</x:v></x:c>`,
+		`<x:c r="C1"><x:f>&#34;a &#34;&#34;b&#34;&#34;&#34;&amp;CHAR(10)&amp;&#34;c&#34;</x:f></x:c>`,
+		`<x:c r="D1" t="s"><x:v>9</x:v></x:c>`,
+	} {
+		if !strings.Contains(string(sheet), want) {
+			t.Errorf("missing %s in %s", want, sheet)
+		}
+	}
+}
