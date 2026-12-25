@@ -132,6 +132,8 @@ func recalcWithLibreOffice(xlsxPath string) error {
 		outputDir,
 		inputPath,
 	)
+	// Otherwise it asks the print service first, and waits 30 s where none answers.
+	cmd.Env = append(os.Environ(), "SAL_DISABLE_CUPS=1")
 	output, runErr := cmd.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
 		return fmt.Errorf("LibreOffice recalculation timed out after %s", recalcTimeout)

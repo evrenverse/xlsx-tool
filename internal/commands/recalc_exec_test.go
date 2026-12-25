@@ -3,6 +3,7 @@ package commands
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -55,6 +56,34 @@ func TestRunExternalRecalcMissingLibreOffice(t *testing.T) {
 	err := runExternalRecalc("/tmp/some.xlsx")
 	if err == nil || !strings.Contains(err.Error(), "LibreOffice not found") {
 		t.Fatalf("expected missing LibreOffice error, got: %v", err)
+	}
+}
+
+func TestRecalcWithLibreOfficeAsksNoPrintService(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script stub")
+	}
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "log")
+	script := "#!/bin/sh\necho \"$SAL_DISABLE_CUPS\" > " + logPath + "\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(dir, "soffice"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	workbook := filepath.Join(dir, "book.xlsx")
+	f := excelize.NewFile()
+	if err := f.SaveAs(workbook); err != nil {
+		t.Fatal(err)
+	}
+	if err := recalcWithLibreOffice(workbook); err == nil {
+		t.Fatal("the stub fails, so the recalculation must")
+	}
+	got, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(got)) != "1" {
+		t.Fatalf("SAL_DISABLE_CUPS = %q, want 1", got)
 	}
 }
 
