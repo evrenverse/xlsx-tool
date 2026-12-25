@@ -10,6 +10,9 @@ Versioning and keeps an [Unreleased] section.
   LibreOffice's own export, which rewrote formula text (`FALSE` to `FALSE()`,
   `SUM(B1:B1)` to `SUM(B1)`), number formats, colors, fonts, page setup and
   printer settings.
+- Calculate formulas that look for a line break in a text cell. LibreOffice
+  drops the break when a formula refers to the cell, so `SEARCH(CHAR(10),A1)`
+  came back as an error in a workbook that is right in Excel.
 
 ## [0.1.0] - 2026-07-24
 

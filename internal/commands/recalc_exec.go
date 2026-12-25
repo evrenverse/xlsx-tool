@@ -102,9 +102,13 @@ func recalcWithLibreOffice(xlsxPath string) error {
 		}
 	}
 
-	inputPath := filepath.Join(inputDir, "workbook.xlsx")
-	if err := copyFile(inputPath, absolute, 0o600); err != nil {
+	originalPath := filepath.Join(workDir, "original.xlsx")
+	if err := copyFile(originalPath, absolute, 0o600); err != nil {
 		return fmt.Errorf("copy workbook for recalculation: %w", err)
+	}
+	inputPath := filepath.Join(inputDir, "workbook.xlsx")
+	if err := writeCalculationInput(inputPath, originalPath); err != nil {
+		return fmt.Errorf("prepare workbook for recalculation: %w", err)
 	}
 
 	if err := seedRecalcProfile(profileDir); err != nil {
@@ -152,7 +156,7 @@ func recalcWithLibreOffice(xlsxPath string) error {
 	replacementPath := replacement.Name()
 	defer os.Remove(replacementPath)
 
-	mergeErr := mergeFormulaCaches(replacement, inputPath, recalculated)
+	mergeErr := mergeFormulaCaches(replacement, originalPath, recalculated)
 	syncErr := replacement.Sync()
 	closeReplacementErr := replacement.Close()
 	if mergeErr != nil {
@@ -174,6 +178,18 @@ func recalcWithLibreOffice(xlsxPath string) error {
 		return fmt.Errorf("sync workbook directory: %w", err)
 	}
 	return nil
+}
+
+func writeCalculationInput(destinationPath, originalPath string) error {
+	destination, err := os.OpenFile(destinationPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := spellOutLineBreaks(destination, originalPath); err != nil {
+		destination.Close()
+		return err
+	}
+	return destination.Close()
 }
 
 func findLibreOffice() (string, error) {

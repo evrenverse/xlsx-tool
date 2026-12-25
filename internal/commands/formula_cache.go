@@ -43,13 +43,29 @@ func mergeFormulaCaches(dst io.Writer, originalPath, recalculatedPath string) er
 	}
 	defer recalculated.Close()
 
-	sheets, err := worksheetParts(&original.Reader)
-	if err != nil {
-		return fmt.Errorf("list worksheets: %w", err)
-	}
 	resultSheets, err := worksheetParts(&recalculated.Reader)
 	if err != nil {
 		return fmt.Errorf("list recalculated worksheets: %w", err)
+	}
+	return rewriteSheets(dst, &original.Reader, func(name string, data []byte) ([]byte, error) {
+		return mergeSheet(data, func() (map[string]cachedResult, error) {
+			part, ok := resultSheets[name]
+			if !ok {
+				return nil, fmt.Errorf("sheet %q is missing after recalculation", name)
+			}
+			return readCachedResults(&recalculated.Reader, part)
+		})
+	})
+}
+
+// rewriteSheets writes pkg to dst with every worksheet part passed through
+// rewrite, which gets the sheet's name; all other parts are copied as they are.
+func rewriteSheets(
+	dst io.Writer, pkg *zip.Reader, rewrite func(name string, data []byte) ([]byte, error),
+) error {
+	sheets, err := worksheetParts(pkg)
+	if err != nil {
+		return fmt.Errorf("list worksheets: %w", err)
 	}
 	nameByPart := make(map[string]string, len(sheets))
 	for name, part := range sheets {
@@ -57,7 +73,7 @@ func mergeFormulaCaches(dst io.Writer, originalPath, recalculatedPath string) er
 	}
 
 	out := zip.NewWriter(dst)
-	for _, file := range original.File {
+	for _, file := range pkg.File {
 		name, isSheet := nameByPart[strings.ToLower(file.Name)]
 		if !isSheet {
 			if err := out.Copy(file); err != nil {
@@ -65,17 +81,11 @@ func mergeFormulaCaches(dst io.Writer, originalPath, recalculatedPath string) er
 			}
 			continue
 		}
-		data, err := readPart(&original.Reader, file.Name)
+		data, err := readPart(pkg, file.Name)
 		if err != nil {
 			return err
 		}
-		merged, err := mergeSheet(data, func() (map[string]cachedResult, error) {
-			part, ok := resultSheets[name]
-			if !ok {
-				return nil, fmt.Errorf("sheet %q is missing after recalculation", name)
-			}
-			return readCachedResults(&recalculated.Reader, part)
-		})
+		rewritten, err := rewrite(name, data)
 		if err != nil {
 			return fmt.Errorf("sheet %q: %w", name, err)
 		}
@@ -85,7 +95,7 @@ func mergeFormulaCaches(dst io.Writer, originalPath, recalculatedPath string) er
 		if err != nil {
 			return fmt.Errorf("write %s: %w", file.Name, err)
 		}
-		if _, err := writer.Write(merged); err != nil {
+		if _, err := writer.Write(rewritten); err != nil {
 			return fmt.Errorf("write %s: %w", file.Name, err)
 		}
 	}
