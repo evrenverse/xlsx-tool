@@ -56,7 +56,9 @@ call per sheet, or --all-sheets.
 Use "xlsx-tool info" first to discover available sheet names.
 Formula cells show the formula AND its cached computed value
 (e.g. =SUM(A1:A2) → "30").
-Cell background colors (fill) are included when present.`,
+Cell background colors (fill) are included when present.
+Check boxes that lie over the cells are listed after them with their name,
+label and state; tick them with 'batch'.`,
 		Example: `  # Read a sheet (plain text)
   xlsx-tool read report.xlsx "Sales Data"
 
@@ -392,14 +394,21 @@ func readCells(f *excelize.File, sheet string, refs []string, jsonOut bool, w io
 // The same cellRange (if any) is applied to every sheet.
 func readSheets(f *excelize.File, sheets []string, cellRange string, jsonOut bool, w io.Writer) error {
 	if jsonOut {
+		checkboxes, err := workbookCheckboxes(f.Path)
+		if err != nil {
+			return fmt.Errorf("read check boxes: %w", err)
+		}
 		workbook := &format.WorkbookJSON{}
 		for _, sheet := range sheets {
 			cells, startCol, startRow, rangeStr, err := collectSheet(f, sheet, cellRange)
 			if err != nil {
 				return err
 			}
-			workbook.Sheets = append(workbook.Sheets,
-				buildSheetJSON(sheet, rangeStr, cells, startCol, startRow))
+			content := buildSheetJSON(sheet, rangeStr, cells, startCol, startRow)
+			if content.Checkboxes, err = touching(checkboxes[sheet], cellRange); err != nil {
+				return err
+			}
+			workbook.Sheets = append(workbook.Sheets, content)
 		}
 		return format.WriteWorkbookJSON(w, workbook)
 	}
@@ -423,11 +432,25 @@ func readRange(f *excelize.File, sheet, cellRange string, jsonOut bool, w io.Wri
 		return err
 	}
 
-	if jsonOut {
-		return format.WriteJSON(w, buildSheetJSON(sheet, rangeStr, cells, startCol, startRow))
+	checkboxes, err := workbookCheckboxes(f.Path)
+	if err != nil {
+		return fmt.Errorf("read check boxes: %w", err)
+	}
+	boxes, err := touching(checkboxes[sheet], cellRange)
+	if err != nil {
+		return err
 	}
 
-	return readRangePlain(w, sheet, rangeStr, cells, startCol, startRow)
+	if jsonOut {
+		content := buildSheetJSON(sheet, rangeStr, cells, startCol, startRow)
+		content.Checkboxes = boxes
+		return format.WriteJSON(w, content)
+	}
+
+	if err := readRangePlain(w, sheet, rangeStr, cells, startCol, startRow); err != nil {
+		return err
+	}
+	return format.WritePlainCheckboxes(w, boxes)
 }
 
 // collectSheet reads a sheet's cells and resolves the effective range string.

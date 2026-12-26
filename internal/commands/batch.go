@@ -16,12 +16,22 @@ const (
 	maxBatchChanges   = 100_000
 )
 
-// BatchChange represents a single cell change in a batch operation.
+// BatchChange represents a single change in a batch operation: of a cell or of
+// a check box that lies over the cells.
 type BatchChange struct {
-	Sheet   string `json:"sheet"`
-	Cell    string `json:"cell"`
-	Value   any    `json:"value,omitempty"`
-	Formula string `json:"formula,omitempty"`
+	Sheet    string `json:"sheet"`
+	Cell     string `json:"cell"`
+	Checkbox string `json:"checkbox,omitempty"`
+	Value    any    `json:"value,omitempty"`
+	Formula  string `json:"formula,omitempty"`
+}
+
+// target names what the change is for, for messages.
+func (c BatchChange) target() string {
+	if c.Checkbox != "" {
+		return fmt.Sprintf("%s!%q", c.Sheet, c.Checkbox)
+	}
+	return c.Sheet + "!" + c.Cell
 }
 
 func NewBatchCmd() *cobra.Command {
@@ -45,6 +55,12 @@ Each object requires "sheet" and "cell". Then either:
 
 A "value" is NEVER interpreted as a formula — use it to write literal
 strings that start with "=" (the 'write' command treats those as formulas).
+
+A check box that lies over the cells is addressed by its name instead of a
+cell, as 'read' lists it; "value" is true or false:
+  {"sheet": "Sheet1", "checkbox": "Check Box 1", "value": true}
+A cell the box is linked to is set with it. A check box inside a cell is a
+normal cell: write true or false to it.
 
 String values are coerced like the 'write' command: a European "1.234,56"
 becomes the number 1234.56, "true" becomes a boolean, and so on. A "="-
@@ -162,6 +178,8 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 	// Validate ALL changes before applying anything — sheet existence, the
 	// value/formula contract, and formula sanity. A failing entry must not
 	// leave any change applied.
+	var checkboxes map[string][]checkbox // read when the first change asks for one
+	boxes := map[int]checkbox{}          // by index of the change
 	for i, ch := range changes {
 		idx, err := f.GetSheetIndex(ch.Sheet)
 		if err != nil || idx == -1 {
@@ -170,6 +188,28 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 				"sheet not found: %q (cell %s)\nAvailable sheets: %v",
 				ch.Sheet, ch.Cell, available,
 			)
+		}
+		if ch.Checkbox != "" {
+			if checkboxes == nil {
+				if checkboxes, err = workbookCheckboxes(xlsxPath); err != nil {
+					return fmt.Errorf("read check boxes: %w", err)
+				}
+			}
+			if ch.Cell != "" {
+				return fmt.Errorf("change %d (%s): requires either \"cell\" or \"checkbox\", not both", i, ch.target())
+			}
+			if _, ok := ch.Value.(bool); !ok || ch.Formula != "" {
+				return fmt.Errorf("change %d (%s): the \"value\" of a check box is true or false", i, ch.target())
+			}
+			box, err := findCheckbox(checkboxes[ch.Sheet], ch.Checkbox)
+			if err != nil {
+				return fmt.Errorf("change %d (%s): %w", i, ch.target(), err)
+			}
+			if _, _, err := box.linkedCell(ch.Sheet); err != nil {
+				return fmt.Errorf("change %d (%s): %w", i, ch.target(), err)
+			}
+			boxes[i] = box
+			continue
 		}
 		if _, _, err := excelize.CellNameToCoordinates(ch.Cell); err != nil {
 			return fmt.Errorf("change %d: invalid cell reference %q: %w", i, ch.Cell, err)
@@ -209,7 +249,23 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 	applied := make([]BatchChange, 0, len(changes))
 	blocked := make([]BatchChange, 0)
 	warnings := make([]NumericWarning, 0)
-	for _, ch := range changes {
+	var ticks []tick
+	for i, ch := range changes {
+		if box, ok := boxes[i]; ok {
+			sheet, cell, _ := box.linkedCell(ch.Sheet) // validated above
+			if cell != "" {
+				if isWriteBlocked(f, sheet, cell) {
+					blocked = append(blocked, ch)
+					continue
+				}
+				if err := f.SetCellValue(sheet, cell, ch.Value); err != nil {
+					return fmt.Errorf("set cell %s!%s of %s: %w", sheet, cell, ch.target(), err)
+				}
+			}
+			ticks = append(ticks, tick{checkbox: box, checked: ch.Value.(bool)})
+			applied = append(applied, ch)
+			continue
+		}
 		if isWriteBlocked(f, ch.Sheet, ch.Cell) {
 			blocked = append(blocked, ch)
 			continue
@@ -263,7 +319,7 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 	}
 
 	// Save
-	if err := saveAtomic(f, xlsxPath); err != nil {
+	if err := saveAtomic(f, xlsxPath, ticks...); err != nil {
 		return fmt.Errorf("save file: %w", err)
 	}
 
@@ -271,7 +327,7 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 	if opts.jsonOut {
 		result := newWriteResult()
 		for _, ch := range applied {
-			cell := writeResultCell{Sheet: ch.Sheet, Cell: ch.Cell}
+			cell := writeResultCell{Sheet: ch.Sheet, Cell: ch.Cell, Checkbox: ch.Checkbox}
 			if ch.Formula != "" {
 				cell.Formula, _ = normalizeFormula(ch.Formula) // validated above
 			} else {
@@ -280,6 +336,13 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 			result.Written = append(result.Written, cell)
 		}
 		for _, ch := range blocked {
+			if ch.Checkbox != "" {
+				result.SkippedLocked = append(result.SkippedLocked, writeResultCell{
+					Sheet: ch.Sheet, Checkbox: ch.Checkbox,
+					Hint: "linked to a locked cell — Excel does not let a user tick it either",
+				})
+				continue
+			}
 			result.SkippedLocked = append(result.SkippedLocked,
 				skippedLockedCell(f, ch.Sheet, ch.Cell))
 		}
@@ -290,15 +353,15 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 	fmt.Fprintf(w, "Written: %d cells\n", len(applied))
 	for _, ch := range applied {
 		if ch.Formula != "" {
-			fmt.Fprintf(w, "  - %s!%s = =%s\n", ch.Sheet, ch.Cell, ch.Formula)
+			fmt.Fprintf(w, "  - %s = =%s\n", ch.target(), ch.Formula)
 		} else {
-			fmt.Fprintf(w, "  - %s!%s = %v\n", ch.Sheet, ch.Cell, ch.Value)
+			fmt.Fprintf(w, "  - %s = %v\n", ch.target(), ch.Value)
 		}
 	}
 	if len(blocked) > 0 {
 		fmt.Fprintf(w, "Skipped (locked on protected sheet — not written): %d cells\n", len(blocked))
 		for _, ch := range blocked {
-			fmt.Fprintf(w, "  - %s!%s\n", ch.Sheet, ch.Cell)
+			fmt.Fprintf(w, "  - %s\n", ch.target())
 		}
 		fmt.Fprintln(w, "These cells are protected formula/total cells. They compute "+
 			"themselves from the input cells — do not try to unlock them or edit the XML.")

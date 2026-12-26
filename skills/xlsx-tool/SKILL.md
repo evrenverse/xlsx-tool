@@ -28,11 +28,15 @@ Use `xlsx-tool` instead of writing a one-off spreadsheet script.
 
 1. Prefer one `batch` operation for multiple changes.
 2. Treat a leading `=` as a formula.
-3. Read every changed cell back with `--json`.
-4. Run `recalc` when a downstream reader needs refreshed formula caches but
+3. A sheet may have check boxes that lie over the cells: `info` counts them,
+   `read` lists them after the cells. Tick them in the same `batch` with
+   `"checkbox": "<name>"` instead of `"cell"`. A check box inside a cell is a
+   TRUE/FALSE cell.
+4. Read every changed cell back with `--json`.
+5. Run `recalc` when a downstream reader needs refreshed formula caches but
    no baseline exists to compare against.
-5. If a baseline is available and LibreOffice is installed, run `validate`.
-6. Report the output path and any validation limitation.
+6. If a baseline is available and LibreOffice is installed, run `validate`.
+7. Report the output path and any validation limitation.
 
 Never overwrite the only copy of an important workbook. Do not claim complete
 format preservation without checking the resulting file.

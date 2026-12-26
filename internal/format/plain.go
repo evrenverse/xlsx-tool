@@ -83,6 +83,24 @@ func WritePlainSheet(w io.Writer, sheet, rangeStr string, rows [][]PlainCell, st
 	return nil
 }
 
+// WritePlainCheckboxes lists the check boxes that lie over a sheet.
+func WritePlainCheckboxes(w io.Writer, boxes []Checkbox) error {
+	if len(boxes) == 0 {
+		return nil
+	}
+	fmt.Fprintln(w, "Checkboxes:")
+	for _, box := range boxes {
+		mark := " "
+		if box.Checked {
+			mark = "x"
+		}
+		if _, err := fmt.Fprintf(w, "  [%s] %q at %s: %s\n", mark, box.Name, box.Range, box.Label); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // formatValue formats a cell value: numbers without quotes, strings with quotes.
 func formatValue(v string) string {
 	if _, err := strconv.ParseFloat(v, 64); err == nil {

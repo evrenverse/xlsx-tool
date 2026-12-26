@@ -21,6 +21,7 @@ network access.
 - Contract and schema versions are independent from the binary version.
 - JSON data is written to stdout; diagnostics are written to stderr.
 - Workbook sheet names are explicit and cell addresses use Excel A1 notation.
+  A check box that lies over the cells is addressed by its name.
 - Success exits `0`. Search with no match and other command failures exit `1`;
   diagnostics explain the category on stderr.
 - Agents should inspect, make a backup, perform a bounded operation, and read

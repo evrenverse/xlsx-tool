@@ -9,11 +9,12 @@ import (
 
 // writeResultCell describes one written or skipped cell in --json write output.
 type writeResultCell struct {
-	Sheet   string `json:"sheet"`
-	Cell    string `json:"cell"`
-	Value   any    `json:"value,omitempty"`
-	Formula string `json:"formula,omitempty"`
-	Hint    string `json:"hint,omitempty"`
+	Sheet    string `json:"sheet"`
+	Cell     string `json:"cell,omitempty"`
+	Checkbox string `json:"checkbox,omitempty"`
+	Value    any    `json:"value,omitempty"`
+	Formula  string `json:"formula,omitempty"`
+	Hint     string `json:"hint,omitempty"`
 }
 
 // skippedLockedCell builds a writeResultCell for a locked/skipped cell,

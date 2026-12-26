@@ -24,6 +24,8 @@ type SheetInfo struct {
 	Dimension string `json:"dimension"`
 	Formulas  int    `json:"formulas"`
 	Protected bool   `json:"protected"`
+
+	Checkboxes int `json:"checkboxes,omitempty"`
 }
 
 // NamedRangeInfo represents a defined name in the workbook.
@@ -120,6 +122,11 @@ func runInfo(filePath string, jsonOut bool, w io.Writer) error {
 	}
 	defer f.Close()
 
+	checkboxes, err := workbookCheckboxes(filePath)
+	if err != nil {
+		return fmt.Errorf("read check boxes: %w", err)
+	}
+
 	result := InfoJSON{
 		File: filepath.Base(filePath),
 	}
@@ -136,6 +143,8 @@ func runInfo(filePath string, jsonOut bool, w io.Writer) error {
 			Dimension: dim,
 			Formulas:  formulas,
 			Protected: protected,
+
+			Checkboxes: len(checkboxes[name]),
 		})
 	}
 
@@ -158,6 +167,9 @@ func runInfo(filePath string, jsonOut bool, w io.Writer) error {
 		line := fmt.Sprintf("  - %s (%s) | Formulas: %d", s.Name, s.Dimension, s.Formulas)
 		if s.Protected {
 			line += " | Protected"
+		}
+		if s.Checkboxes > 0 {
+			line += fmt.Sprintf(" | Checkboxes: %d", s.Checkboxes)
 		}
 		fmt.Fprintln(w, line)
 	}

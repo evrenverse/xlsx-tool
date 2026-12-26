@@ -37,6 +37,18 @@ xlsx-tool write workbook.xlsx Summary C6 "=SUM(C2:C5)" --json
 xlsx-tool batch workbook.xlsx changes.json --json
 ```
 
+Check boxes that lie over the cells have a name instead of a cell:
+
+```json
+[{"sheet": "Form", "checkbox": "Check Box 1", "value": true}]
+```
+
+`read` lists them after the cells (`checkboxes` in JSON) with their label, the
+range they cover and their state. Setting a box also sets the cell it is linked
+to; a box whose linked cell is locked is reported under `skipped_locked`. When
+two boxes of a sheet have the same name, the error names their numbers, which
+work in place of the name.
+
 Inspect `xlsx-tool batch --help` and `xlsx-tool schema batch` before
 constructing the JSON payload. Writes replace the target atomically after a
 successful save.

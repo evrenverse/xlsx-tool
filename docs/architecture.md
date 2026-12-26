@@ -19,6 +19,12 @@ Excelize workbook model
 same-directory temporary file -> reopen/check -> fsync -> atomic rename
 ```
 
+Excelize drops parts of a workbook it does not know. After it has written the
+workbook, `internal/commands/preserve.go` puts back what the original file had:
+the options of a sheet's protection, the password of the workbook's structure,
+drop-down lists with a comma in an entry and check boxes inside cells. The
+check boxes that lie over the cells are set in the same step.
+
 `cmd/xlsx-tool` owns process startup and version injection. `internal/commands`
 owns the public command contract, validation, resource limits, and atomic
 publication. `internal/format` owns stable output rendering. `evals` exercises
