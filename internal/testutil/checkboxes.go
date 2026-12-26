@@ -101,7 +101,8 @@ func checkboxShape(id, col, row int, text, clientData string) string {
 // since Excel 2010 also in a ctrlProps part that the sheet names it in.
 //
 //	Form: "Check Box 1" at B3:C4, empty, not linked
-//	      "Check Box 2" at B5:C6, ticked, linked to D5 (unlocked, TRUE)
+//	      "Check Box 2" at B5:C6, ticked, linked to D5 (unlocked, TRUE),
+//	                    itself unlocked as well
 //	      "Check Box 3" at B7:C8, empty, linked to D7 (locked)
 //
 // Without ctrlProps the boxes are those of an older Excel, which have no name
@@ -148,7 +149,7 @@ func CreateCheckboxFixture(t *testing.T, withControlParts bool) string {
  xmlns:x="urn:schemas-microsoft-com:office:excel">` +
 				checkboxShape(1025, 1, 2, "I confirm that<br>\n      </font><font>§</font><font> 1 &amp; 2 apply.", "") +
 				checkboxShape(1026, 1, 4, "I am\n   registered.",
-					"\n   <x:Checked>1</x:Checked>\n   <x:FmlaLink>$D$5</x:FmlaLink>") +
+					"\n   <x:Locked>False</x:Locked>\n   <x:Checked>1</x:Checked>\n   <x:FmlaLink>$D$5</x:FmlaLink>") +
 				checkboxShape(1027, 1, 6, "I am insured.", "\n   <x:FmlaLink>D7</x:FmlaLink>") +
 				`</xml>`
 		},

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -36,9 +37,9 @@ func TestReadListsTheCheckboxes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []format.Checkbox{
-		{Name: "Check Box 1", Range: "B3:C4", Label: "I confirm that § 1 & 2 apply."},
+		{Name: "Check Box 1", Range: "B3:C4", Label: "I confirm that § 1 & 2 apply.", Locked: true},
 		{Name: "Check Box 2", Range: "B5:C6", Label: "I am registered.", Checked: true, LinkedCell: "D5"},
-		{Name: "Check Box 3", Range: "B7:C8", Label: "I am insured.", LinkedCell: "D7"},
+		{Name: "Check Box 3", Range: "B7:C8", Label: "I am insured.", LinkedCell: "D7", Locked: true},
 	}
 	if len(sheet.Checkboxes) != len(want) {
 		t.Fatalf("got %+v", sheet.Checkboxes)
@@ -59,11 +60,42 @@ func TestReadListsTheCheckboxes(t *testing.T) {
 	}
 
 	out.Reset()
+	if err := runRead(path, "Form", readOptions{cellRange: "A3:B3"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "[ ] \"Check Box 1\" at B3:C4 (locked): I confirm") {
+		t.Errorf("a box nobody can click in Excel is not marked:\n%s", got)
+	}
+
+	out.Reset()
 	if err := runInfo(path, true, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), `"checkboxes": 3`) {
 		t.Errorf("info does not count the boxes:\n%s", out.String())
+	}
+}
+
+func TestCheckboxesAreLockedOnlyWithTheSheetsObjects(t *testing.T) {
+	for name, protection := range map[string]string{
+		"no protection":   "",
+		"objects allowed": `<sheetProtection sheet="1"/>`,
+	} {
+		path := testutil.CreateCheckboxFixture(t, true)
+		testutil.PatchPackage(t, path, map[string]func(string) string{
+			"xl/worksheets/sheet1.xml": func(s string) string {
+				return regexp.MustCompile(`<sheetProtection[^>]*>(</sheetProtection>)?`).ReplaceAllString(s, protection)
+			},
+		})
+		boxes, err := workbookCheckboxes(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, box := range boxes["Form"] {
+			if box.Locked {
+				t.Errorf("%s: %q is locked", name, box.Name)
+			}
+		}
 	}
 }
 

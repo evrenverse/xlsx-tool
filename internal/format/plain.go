@@ -94,7 +94,11 @@ func WritePlainCheckboxes(w io.Writer, boxes []Checkbox) error {
 		if box.Checked {
 			mark = "x"
 		}
-		if _, err := fmt.Fprintf(w, "  [%s] %q at %s: %s\n", mark, box.Name, box.Range, box.Label); err != nil {
+		locked := ""
+		if box.Locked {
+			locked = " (locked)"
+		}
+		if _, err := fmt.Fprintf(w, "  [%s] %q at %s%s: %s\n", mark, box.Name, box.Range, locked, box.Label); err != nil {
 			return err
 		}
 	}

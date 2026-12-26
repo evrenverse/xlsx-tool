@@ -8,7 +8,8 @@ Versioning and keeps an [Unreleased] section.
 - Show and set the check boxes that lie over the cells of a sheet. `read` lists
   them with name, label and state, `info` counts them, and `batch` ticks one with
   `{"sheet": "Form", "checkbox": "Check Box 1", "value": true}`; the cell it is
-  linked to follows. Until now nothing told that a sheet had such boxes.
+  linked to follows. Until now nothing told that a sheet had such boxes. A box
+  that the sheet's protection keeps a person from clicking is marked as locked.
 - Show what a sheet tells beside its cells. `read` lists its comments, the
   messages of its input rules and the text of its text boxes under `notes`, each
   with the cells it stands at. Until now a rule written there went unseen.

@@ -31,6 +31,8 @@ type Checkbox struct {
 	Checked    bool   `json:"checked"`
 	Label      string `json:"label,omitempty"`
 	LinkedCell string `json:"linked_cell,omitempty"`
+	// Locked: the sheet's protection keeps a person from clicking it in Excel.
+	Locked bool `json:"locked,omitempty"`
 }
 
 // RowJSON represents a single row in JSON output.
