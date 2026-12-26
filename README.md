@@ -100,6 +100,10 @@ xlsx-tool read report.xlsx Summary --cells B5,C5 --json
 xlsx-tool write report.xlsx Summary C5 "1250.00" --json
 xlsx-tool batch report.xlsx changes.json --json
 
+# Tick a check box that lies over the cells; `read` lists them with their names
+echo '[{"sheet": "Form", "checkbox": "Check Box 1", "value": true}]' \
+  | xlsx-tool batch report.xlsx - --json
+
 # Verify the result
 xlsx-tool read report.xlsx Summary --cells C5 --json
 ```
@@ -111,9 +115,9 @@ Run `xlsx-tool <command> --help` for all options. Commands are:
 | `sheets` | List sheet names |
 | `info` | Summarize workbook and sheet dimensions |
 | `find` | Locate values or formulas |
-| `read` | Read a sheet, range, or bounded cell list |
+| `read` | Read a sheet with its check boxes, a range, or a bounded cell list |
 | `write` | Set one value or formula |
-| `batch` | Apply multiple writes from JSON |
+| `batch` | Apply multiple writes from JSON, tick check boxes |
 | `recalc` | Recalculate formulas in place |
 | `validate` | Recalculate and compare a result to a baseline |
 | `capabilities` | Print the versioned agent contract |

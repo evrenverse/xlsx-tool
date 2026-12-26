@@ -16,7 +16,7 @@ import (
 // (kill -9, power loss, full disk) leaves a 0-byte or partial file and the
 // original content is gone. The temp+fsync+rename sequence guarantees the
 // destination always holds either the old or the new complete workbook.
-func saveAtomic(f *excelize.File, path string) error {
+func saveAtomic(f *excelize.File, path string, ticks ...tick) error {
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".xlsx-tool-*.tmp")
 	if err != nil {
@@ -26,7 +26,7 @@ func saveAtomic(f *excelize.File, path string) error {
 	// Best-effort cleanup; a no-op once the rename has succeeded.
 	defer os.Remove(tmpName)
 
-	if err := writeKeepingProtection(tmp, f, path); err != nil {
+	if err := writeWorkbook(tmp, f, path, ticks); err != nil {
 		tmp.Close()
 		return fmt.Errorf("write workbook: %w", err)
 	}

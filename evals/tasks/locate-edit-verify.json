@@ -1,10 +1,11 @@
 {
   "id": "locate-edit-verify",
-  "intent": "Locate a total cell, update it, and verify the stored value.",
-  "workflow": ["info", "find", "read", "write", "read"],
+  "intent": "Locate a total cell, update it, tick a check box, and verify both.",
+  "workflow": ["info", "find", "read", "write", "batch", "read", "read"],
   "success_criteria": [
     "The label is found without an unscoped workbook dump.",
     "The update is applied atomically.",
+    "The check box is listed as ticked.",
     "The final bounded read returns 1250."
   ]
 }

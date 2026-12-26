@@ -63,7 +63,7 @@ func capabilities(version string) capabilitiesPayload {
 		Tool:              "xlsx-tool",
 		ToolVersion:       version,
 		ContractVersion:   agentContractVersion,
-		Addressing:        "sheet names and A1 cell references",
+		Addressing:        "sheet names, A1 cell references and names of check boxes",
 		NetworkAccess:     false,
 		AtomicWrites:      true,
 		StructuredStdout:  true,
@@ -111,7 +111,7 @@ func NewCapabilitiesCmd(version string) *cobra.Command {
 				return writeSystemJSON(cmd.OutOrStdout(), payload)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "xlsx-tool %s (agent contract v%s)\n", version, agentContractVersion)
-			fmt.Fprintln(cmd.OutOrStdout(), "Addressing: sheet names and A1 cell references")
+			fmt.Fprintln(cmd.OutOrStdout(), "Addressing: sheet names, A1 cell references and names of check boxes")
 			fmt.Fprintln(cmd.OutOrStdout(), "Writes: validated, fsynced, and atomically published")
 			fmt.Fprintln(cmd.OutOrStdout(), "Runtime network access: none")
 			fmt.Fprintln(cmd.OutOrStdout(), "Optional dependency: LibreOffice (validate only)")

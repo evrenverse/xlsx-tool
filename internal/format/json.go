@@ -10,6 +10,17 @@ type SheetJSON struct {
 	Sheet string    `json:"sheet"`
 	Range string    `json:"range,omitempty"`
 	Rows  []RowJSON `json:"rows"`
+
+	Checkboxes []Checkbox `json:"checkboxes,omitempty"`
+}
+
+// Checkbox is a check box that lies over the cells of a sheet.
+type Checkbox struct {
+	Name       string `json:"name"`
+	Range      string `json:"range"`
+	Checked    bool   `json:"checked"`
+	Label      string `json:"label,omitempty"`
+	LinkedCell string `json:"linked_cell,omitempty"`
 }
 
 // RowJSON represents a single row in JSON output.

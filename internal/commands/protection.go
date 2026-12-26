@@ -1,11 +1,7 @@
 package commands
 
 import (
-	"archive/zip"
-	"bytes"
 	"encoding/xml"
-	"io"
-	"regexp"
 	"strings"
 
 	"github.com/xuri/excelize/v2"
@@ -136,51 +132,4 @@ func pkgPart(f *excelize.File, name string) []byte {
 	}
 	data, _ := v.([]byte)
 	return data
-}
-
-// sheetProtectionTag matches the start tag of a sheet's protection; its second
-// group holds the attributes.
-var sheetProtectionTag = regexp.MustCompile(`(<(?:[\w.-]+:)?sheetProtection)(\s[^>]*?)?(/?>)`)
-
-// writeKeepingProtection writes the workbook to dst with the sheet protection
-// the file at originalPath has.
-//
-// A sheet names only the options that differ from the default, which is
-// "locked" for formatting cells, inserting rows and the like. Excelize (seen in
-// 2.11.1) reads a missing option as false and writes it out, so a saved sheet
-// allowed all of them.
-func writeKeepingProtection(dst io.Writer, f *excelize.File, originalPath string) error {
-	original, err := openPackage(originalPath)
-	if err != nil {
-		return err
-	}
-	defer original.Close()
-	parts, err := worksheetParts(&original.Reader)
-	if err != nil {
-		return err
-	}
-
-	var saved bytes.Buffer
-	if _, err := f.WriteTo(&saved); err != nil {
-		return err
-	}
-	pkg, err := zip.NewReader(bytes.NewReader(saved.Bytes()), int64(saved.Len()))
-	if err != nil {
-		return err
-	}
-	return rewriteSheets(dst, pkg, func(name string, data []byte) ([]byte, error) {
-		written := sheetProtectionTag.FindSubmatchIndex(data)
-		if written == nil {
-			return data, nil
-		}
-		before, err := readPart(&original.Reader, parts[name])
-		if err != nil {
-			return nil, err
-		}
-		tag := sheetProtectionTag.FindSubmatch(before)
-		if tag == nil {
-			return data, nil
-		}
-		return bytes.Join([][]byte{data[:written[3]], tag[2], data[written[6]:]}, nil), nil
-	})
 }

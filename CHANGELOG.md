@@ -5,6 +5,14 @@ Versioning and keeps an [Unreleased] section.
 
 ## [Unreleased]
 
+- Show and set the check boxes that lie over the cells of a sheet. `read` lists
+  them with name, label and state, `info` counts them, and `batch` ticks one with
+  `{"sheet": "Form", "checkbox": "Check Box 1", "value": true}`; the cell it is
+  linked to follows. Until now nothing told that a sheet had such boxes.
+- Keep three things that a save lost: the check boxes inside cells, which turned
+  into the text TRUE or FALSE; drop-down lists with a comma in an entry, which
+  came back empty; and the older kind of password that protects the structure of
+  a workbook.
 - Keep the workbook as it is on `recalc` and `validate`: only the cached formula
   results are taken over from LibreOffice. Before, the file was replaced by
   LibreOffice's own export, which rewrote formula text (`FALSE` to `FALSE()`,

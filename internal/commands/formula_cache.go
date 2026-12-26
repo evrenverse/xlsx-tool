@@ -58,6 +58,14 @@ func mergeFormulaCaches(dst io.Writer, originalPath, recalculatedPath string) er
 	})
 }
 
+// partEdits are the parts of a package to rewrite, by lower-cased part name.
+type partEdits map[string][]func(data []byte) ([]byte, error)
+
+func (e partEdits) add(part string, edit func(data []byte) ([]byte, error)) {
+	key := strings.ToLower(part)
+	e[key] = append(e[key], edit)
+}
+
 // rewriteSheets writes pkg to dst with every worksheet part passed through
 // rewrite, which gets the sheet's name; all other parts are copied as they are.
 func rewriteSheets(
@@ -67,15 +75,26 @@ func rewriteSheets(
 	if err != nil {
 		return fmt.Errorf("list worksheets: %w", err)
 	}
-	nameByPart := make(map[string]string, len(sheets))
+	edits := partEdits{}
 	for name, part := range sheets {
-		nameByPart[strings.ToLower(part)] = name
+		edits.add(part, func(data []byte) ([]byte, error) {
+			rewritten, err := rewrite(name, data)
+			if err != nil {
+				return nil, fmt.Errorf("sheet %q: %w", name, err)
+			}
+			return rewritten, nil
+		})
 	}
+	return rewriteParts(dst, pkg, edits)
+}
 
+// rewriteParts writes pkg to dst with the edits applied to their parts; all
+// other parts are copied as they are.
+func rewriteParts(dst io.Writer, pkg *zip.Reader, edits partEdits) error {
 	out := zip.NewWriter(dst)
 	for _, file := range pkg.File {
-		name, isSheet := nameByPart[strings.ToLower(file.Name)]
-		if !isSheet {
+		partEdits := edits[strings.ToLower(file.Name)]
+		if len(partEdits) == 0 {
 			if err := out.Copy(file); err != nil {
 				return fmt.Errorf("copy %s: %w", file.Name, err)
 			}
@@ -85,9 +104,10 @@ func rewriteSheets(
 		if err != nil {
 			return err
 		}
-		rewritten, err := rewrite(name, data)
-		if err != nil {
-			return fmt.Errorf("sheet %q: %w", name, err)
+		for _, edit := range partEdits {
+			if data, err = edit(data); err != nil {
+				return err
+			}
 		}
 		writer, err := out.CreateHeader(&zip.FileHeader{
 			Name: file.Name, Method: zip.Deflate, Modified: file.Modified,
@@ -95,7 +115,7 @@ func rewriteSheets(
 		if err != nil {
 			return fmt.Errorf("write %s: %w", file.Name, err)
 		}
-		if _, err := writer.Write(rewritten); err != nil {
+		if _, err := writer.Write(data); err != nil {
 			return fmt.Errorf("write %s: %w", file.Name, err)
 		}
 	}
@@ -119,6 +139,9 @@ func openPackage(path string) (*zip.ReadCloser, error) {
 	return reader, nil
 }
 
+// errNoPart says that a package has no part of the asked name.
+var errNoPart = errors.New("package part is missing")
+
 // readPart returns a part by name; part names do not differ by case alone.
 func readPart(pkg *zip.Reader, name string) ([]byte, error) {
 	for _, file := range pkg.File {
@@ -137,7 +160,7 @@ func readPart(pkg *zip.Reader, name string) ([]byte, error) {
 		}
 		return data, nil
 	}
-	return nil, fmt.Errorf("package part %s is missing", name)
+	return nil, fmt.Errorf("%w: %s", errNoPart, name)
 }
 
 type relationships struct {
@@ -174,48 +197,57 @@ func relatedParts(pkg *zip.Reader, source, kind string) (map[string]string, erro
 	return parts, nil
 }
 
+// workbookPart names the main part of the package.
+func workbookPart(pkg *zip.Reader) (string, error) {
+	documents, err := relatedParts(pkg, "", "officeDocument")
+	if err != nil {
+		return "", err
+	}
+	for _, part := range documents {
+		return part, nil
+	}
+	return "", errors.New("package names no workbook")
+}
+
 // worksheetParts maps the name of every worksheet to its part in the package.
 func worksheetParts(pkg *zip.Reader) (map[string]string, error) {
-	documents, err := relatedParts(pkg, "", "officeDocument")
+	part, err := workbookPart(pkg)
 	if err != nil {
 		return nil, err
 	}
-	for _, workbookPart := range documents {
-		targets, err := relatedParts(pkg, workbookPart, "worksheet")
-		if err != nil {
-			return nil, err
-		}
-		data, err := readPart(pkg, workbookPart)
-		if err != nil {
-			return nil, err
-		}
-		var workbook struct {
-			Sheets []struct {
-				Attrs []xml.Attr `xml:",any,attr"`
-			} `xml:"sheets>sheet"`
-		}
-		if err := xml.Unmarshal(data, &workbook); err != nil {
-			return nil, fmt.Errorf("parse %s: %w", workbookPart, err)
-		}
-		parts := make(map[string]string, len(workbook.Sheets))
-		for _, sheet := range workbook.Sheets {
-			var name, id string
-			for _, attr := range sheet.Attrs {
-				switch {
-				case attr.Name.Local == "name" && attr.Name.Space == "":
-					name = attr.Value
-				case attr.Name.Local == "id" && attr.Name.Space != "":
-					id = attr.Value
-				}
-			}
-			// A chart sheet has no cells and is not among the targets.
-			if part, ok := targets[id]; ok {
-				parts[name] = part
-			}
-		}
-		return parts, nil
+	targets, err := relatedParts(pkg, part, "worksheet")
+	if err != nil {
+		return nil, err
 	}
-	return nil, errors.New("package names no workbook")
+	data, err := readPart(pkg, part)
+	if err != nil {
+		return nil, err
+	}
+	var workbook struct {
+		Sheets []struct {
+			Attrs []xml.Attr `xml:",any,attr"`
+		} `xml:"sheets>sheet"`
+	}
+	if err := xml.Unmarshal(data, &workbook); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", part, err)
+	}
+	parts := make(map[string]string, len(workbook.Sheets))
+	for _, sheet := range workbook.Sheets {
+		var name, id string
+		for _, attr := range sheet.Attrs {
+			switch {
+			case attr.Name.Local == "name" && attr.Name.Space == "":
+				name = attr.Value
+			case attr.Name.Local == "id" && attr.Name.Space != "":
+				id = attr.Value
+			}
+		}
+		// A chart sheet has no cells and is not among the targets.
+		if target, ok := targets[id]; ok {
+			parts[name] = target
+		}
+	}
+	return parts, nil
 }
 
 // sheetCell is one <c> element of a worksheet part and where its bytes stand.

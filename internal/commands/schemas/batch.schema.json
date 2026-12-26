@@ -6,18 +6,28 @@
   "maxItems": 100000,
   "items": {
     "type": "object",
-    "required": ["sheet", "cell"],
+    "required": ["sheet"],
     "properties": {
       "sheet": {"type": "string", "minLength": 1},
       "cell": {"type": "string", "pattern": "^\\$?[A-Za-z]{1,3}\\$?[1-9][0-9]*$"},
+      "checkbox": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Name of a check box that lies over the cells, as read lists it, or the number of its shape"
+      },
       "value": {
         "type": ["string", "number", "boolean"]
       },
       "formula": {"type": "string", "minLength": 1}
     },
     "oneOf": [
-      {"required": ["value"], "not": {"required": ["formula"]}},
-      {"required": ["formula"], "not": {"required": ["value"]}}
+      {"required": ["cell", "value"], "not": {"anyOf": [{"required": ["formula"]}, {"required": ["checkbox"]}]}},
+      {"required": ["cell", "formula"], "not": {"anyOf": [{"required": ["value"]}, {"required": ["checkbox"]}]}},
+      {
+        "required": ["checkbox", "value"],
+        "properties": {"value": {"type": "boolean"}},
+        "not": {"anyOf": [{"required": ["cell"]}, {"required": ["formula"]}]}
+      }
     ],
     "additionalProperties": false
   }
