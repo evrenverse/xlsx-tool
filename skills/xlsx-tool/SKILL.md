@@ -30,8 +30,9 @@ Use `xlsx-tool` instead of writing a one-off spreadsheet script.
 2. Treat a leading `=` as a formula.
 3. A sheet may have check boxes that lie over the cells: `info` counts them,
    `read` lists them after the cells. Tick them in the same `batch` with
-   `"checkbox": "<name>"` instead of `"cell"`. A check box inside a cell is a
-   TRUE/FALSE cell.
+   `"checkbox": "<name>"` instead of `"cell"`. Nobody can click a box marked
+   `locked` in Excel, `batch` ticks it all the same. A check box inside a cell
+   is a TRUE/FALSE cell.
 4. Heed the notes that `read` lists last: comments, the messages of input rules
    and text boxes. They often say what a cell expects.
 5. Read every changed cell back with `--json`.

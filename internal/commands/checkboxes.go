@@ -43,7 +43,12 @@ var (
 	checkboxData = regexp.MustCompile(`(?s)<x:ClientData\s[^>]*ObjectType="Checkbox"[^>]*>.*?</x:ClientData>`)
 	dataAnchor   = regexp.MustCompile(`<x:Anchor>([^<]*)</x:Anchor>`)
 	dataLink     = regexp.MustCompile(`<x:FmlaLink>([^<]*)</x:FmlaLink>`)
+	dataUnlocked = regexp.MustCompile(`<x:Locked>\s*[Ff]`)
 	dataChecked  = regexp.MustCompile(`\s*<x:Checked(?:\s*/>|>\s*(\d*)\s*</x:Checked>)`)
+
+	sheetProtection  = regexp.MustCompile(`<(?:\w+:)?sheetProtection\s[^>]*>`)
+	protectsSheet    = regexp.MustCompile(`\ssheet="(?:1|true)"`)
+	protectsControls = regexp.MustCompile(`\sobjects="(?:1|true)"`)
 
 	controlTag     = regexp.MustCompile(`<control\s[^>]*>`)
 	controlShape   = regexp.MustCompile(`\sshapeId="(\d+)"`)
@@ -131,6 +136,12 @@ func sheetCheckboxes(pkg *zip.Reader, sheetPart string) ([]checkbox, error) {
 	if err != nil {
 		return nil, err
 	}
+	if protection := sheetProtection.Find(sheet); !protectsSheet.Match(protection) ||
+		!protectsControls.Match(protection) {
+		for i := range boxes {
+			boxes[i].Locked = false
+		}
+	}
 	for _, tag := range controlTag.FindAll(sheet, -1) {
 		number := submatch(controlShape, tag)
 		i := slices.IndexFunc(boxes, func(b checkbox) bool { return b.shape == number })
@@ -172,6 +183,7 @@ func drawnCheckbox(shape []byte) (box checkbox, ok bool, err error) {
 	box.Label = strings.Join(strings.Fields(html.UnescapeString(anyTag.ReplaceAllString(text, ""))), " ")
 	box.LinkedCell = strings.ReplaceAll(submatch(dataLink, data), "$", "")
 	box.Checked = submatch(dataChecked, data) == "1" // 2 is the grey "mixed"
+	box.Locked = !dataUnlocked.Match(data)           // takes effect with the sheet's protection
 
 	// left column, offset, top row, offset, right column, offset, bottom row, offset
 	anchor := strings.Split(submatch(dataAnchor, data), ",")
