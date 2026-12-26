@@ -159,7 +159,7 @@ func drawnCheckbox(shape []byte) (box checkbox, ok bool, err error) {
 	// A shape that got a name carries it as its id, with "_x0020_" for a space.
 	if id := submatch(shapeID, start); id != "" && !strings.HasPrefix(id, "_x0000_s") {
 		box.Name = escapedChar.ReplaceAllStringFunc(id, func(s string) string {
-			code, _ := strconv.ParseUint(s[2:6], 16, 32) // four hex digits
+			code, _ := strconv.ParseUint(s[2:6], 16, 16) // four hex digits
 			return string(rune(code))
 		})
 	}
