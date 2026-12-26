@@ -26,6 +26,10 @@ xlsx-tool read workbook.xlsx Summary --range A1:D20 --json
 xlsx-tool read workbook.xlsx Summary --cells B5,C5 --json
 ```
 
+After the cells, `read` lists the notes of the sheet or of the range (`notes` in
+JSON): comments, the messages of input rules and the text of text boxes, each
+with the cells it stands at. `--cell` and `--cells` leave them out.
+
 `find` returns exit code 1 when nothing matches. Large multi-sheet reads require
 `--confirm-large`.
 

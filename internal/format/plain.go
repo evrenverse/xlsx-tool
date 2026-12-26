@@ -101,6 +101,20 @@ func WritePlainCheckboxes(w io.Writer, boxes []Checkbox) error {
 	return nil
 }
 
+// WritePlainNotes lists what a sheet tells beside its cells.
+func WritePlainNotes(w io.Writer, notes []Note) error {
+	if len(notes) == 0 {
+		return nil
+	}
+	fmt.Fprintln(w, "Notes:")
+	for _, note := range notes {
+		if _, err := fmt.Fprintf(w, "  %s at %s: %s\n", note.Kind, note.Range, note.Text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // formatValue formats a cell value: numbers without quotes, strings with quotes.
 func formatValue(v string) string {
 	if _, err := strconv.ParseFloat(v, 64); err == nil {

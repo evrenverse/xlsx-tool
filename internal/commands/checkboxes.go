@@ -63,6 +63,14 @@ func submatch(re *regexp.Regexp, data []byte) string {
 // workbookCheckboxes returns the check boxes of every sheet that has some, in
 // the order of the drawing.
 func workbookCheckboxes(path string) (map[string][]checkbox, error) {
+	return eachSheet(path, sheetCheckboxes)
+}
+
+// eachSheet reads something that lies over the cells of every sheet; a sheet
+// that has none of it is left out.
+func eachSheet[T any](
+	path string, read func(pkg *zip.Reader, sheetPart string) ([]T, error),
+) (map[string][]T, error) {
 	reader, err := openPackage(path)
 	if err != nil {
 		return nil, err
@@ -73,17 +81,17 @@ func workbookCheckboxes(path string) (map[string][]checkbox, error) {
 	if err != nil {
 		return nil, err
 	}
-	boxes := map[string][]checkbox{}
+	all := map[string][]T{}
 	for name, part := range sheets {
-		found, err := sheetCheckboxes(pkg, part)
+		found, err := read(pkg, part)
 		if err != nil {
 			return nil, fmt.Errorf("sheet %q: %w", name, err)
 		}
 		if len(found) > 0 {
-			boxes[name] = found
+			all[name] = found
 		}
 	}
-	return boxes, nil
+	return all, nil
 }
 
 func sheetCheckboxes(pkg *zip.Reader, sheetPart string) ([]checkbox, error) {
@@ -158,10 +166,7 @@ func drawnCheckbox(shape []byte) (box checkbox, ok bool, err error) {
 	box.Name = box.shape
 	// A shape that got a name carries it as its id, with "_x0020_" for a space.
 	if id := submatch(shapeID, start); id != "" && !strings.HasPrefix(id, "_x0000_s") {
-		box.Name = escapedChar.ReplaceAllStringFunc(id, func(s string) string {
-			code, _ := strconv.ParseUint(s[2:6], 16, 16) // four hex digits
-			return string(rune(code))
-		})
+		box.Name = unescape(id)
 	}
 	text := lineBreakTag.ReplaceAllString(submatchRaw(shapeText, shape), " ")
 	box.Label = strings.Join(strings.Fields(html.UnescapeString(anyTag.ReplaceAllString(text, ""))), " ")
@@ -204,21 +209,27 @@ func touching(boxes []checkbox, cellRange string) ([]format.Checkbox, error) {
 	var found []format.Checkbox
 	for _, box := range boxes {
 		if cellRange != "" {
-			box, err := rangeCorners(box.Range)
-			if err != nil {
+			if touches, err := overlap(box.Range, cellRange); err != nil {
 				return nil, err
-			}
-			asked, err := rangeCorners(cellRange)
-			if err != nil {
-				return nil, err
-			}
-			if box[0] > asked[2] || asked[0] > box[2] || box[1] > asked[3] || asked[1] > box[3] {
+			} else if !touches {
 				continue
 			}
 		}
 		found = append(found, box.Checkbox)
 	}
 	return found, nil
+}
+
+func overlap(a, b string) (bool, error) {
+	x, err := rangeCorners(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := rangeCorners(b)
+	if err != nil {
+		return false, err
+	}
+	return x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3], nil
 }
 
 // rangeCorners returns the left column, top row, right column and bottom row.
