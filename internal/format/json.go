@@ -12,6 +12,16 @@ type SheetJSON struct {
 	Rows  []RowJSON `json:"rows"`
 
 	Checkboxes []Checkbox `json:"checkboxes,omitempty"`
+	Notes      []Note     `json:"notes,omitempty"`
+}
+
+// Note is a text of a sheet that stands in none of its cells: a "comment", the
+// message of an "input rule" or a "text box". Range may name several ranges
+// with a space between them.
+type Note struct {
+	Kind  string `json:"kind"`
+	Range string `json:"range"`
+	Text  string `json:"text"`
 }
 
 // Checkbox is a check box that lies over the cells of a sheet.

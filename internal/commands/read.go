@@ -58,7 +58,8 @@ Formula cells show the formula AND its cached computed value
 (e.g. =SUM(A1:A2) → "30").
 Cell background colors (fill) are included when present.
 Check boxes that lie over the cells are listed after them with their name,
-label and state; tick them with 'batch'.`,
+label and state; tick them with 'batch'. So are its notes: comments, the
+messages of input rules and text boxes, each with the cells it stands at.`,
 		Example: `  # Read a sheet (plain text)
   xlsx-tool read report.xlsx "Sales Data"
 
@@ -137,6 +138,13 @@ func runRead(filePath, sheet string, opts readOptions, w io.Writer) error {
 		sheetNames = f.GetSheetList()
 	}
 
+	var over overlays
+	if len(cellRefs) == 0 && opts.cell == "" {
+		if over, err = readOverlays(filePath); err != nil {
+			return err
+		}
+	}
+
 	if len(sheetNames) > 0 {
 		for _, s := range sheetNames {
 			if err := verifySheet(f, s); err != nil {
@@ -148,7 +156,7 @@ func runRead(filePath, sheet string, opts readOptions, w io.Writer) error {
 				return err
 			}
 		}
-		return readSheets(f, sheetNames, opts.cellRange, opts.jsonOut, w)
+		return readSheets(f, over, sheetNames, opts.cellRange, opts.jsonOut, w)
 	}
 
 	if err := verifySheet(f, sheet); err != nil {
@@ -163,7 +171,7 @@ func runRead(filePath, sheet string, opts readOptions, w io.Writer) error {
 		return readSingleCell(f, sheet, opts.cell, opts.jsonOut, w)
 	}
 
-	return readRange(f, sheet, opts.cellRange, opts.jsonOut, w)
+	return readRange(f, over, sheet, opts.cellRange, opts.jsonOut, w)
 }
 
 // validateReadModes rejects invalid flag combinations before any file I/O.
@@ -392,20 +400,14 @@ func readCells(f *excelize.File, sheet string, refs []string, jsonOut bool, w io
 
 // readSheets reads multiple sheets in order from an already-open workbook.
 // The same cellRange (if any) is applied to every sheet.
-func readSheets(f *excelize.File, sheets []string, cellRange string, jsonOut bool, w io.Writer) error {
+func readSheets(
+	f *excelize.File, over overlays, sheets []string, cellRange string, jsonOut bool, w io.Writer,
+) error {
 	if jsonOut {
-		checkboxes, err := workbookCheckboxes(f.Path)
-		if err != nil {
-			return fmt.Errorf("read check boxes: %w", err)
-		}
 		workbook := &format.WorkbookJSON{}
 		for _, sheet := range sheets {
-			cells, startCol, startRow, rangeStr, err := collectSheet(f, sheet, cellRange)
+			content, err := readSheetJSON(f, over, sheet, cellRange)
 			if err != nil {
-				return err
-			}
-			content := buildSheetJSON(sheet, rangeStr, cells, startCol, startRow)
-			if content.Checkboxes, err = touching(checkboxes[sheet], cellRange); err != nil {
 				return err
 			}
 			workbook.Sheets = append(workbook.Sheets, content)
@@ -419,38 +421,58 @@ func readSheets(f *excelize.File, sheets []string, cellRange string, jsonOut boo
 				return err
 			}
 		}
-		if err := readRange(f, sheet, cellRange, false, w); err != nil {
+		if err := readRange(f, over, sheet, cellRange, false, w); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func readRange(f *excelize.File, sheet, cellRange string, jsonOut bool, w io.Writer) error {
+func readRange(
+	f *excelize.File, over overlays, sheet, cellRange string, jsonOut bool, w io.Writer,
+) error {
+	if jsonOut {
+		content, err := readSheetJSON(f, over, sheet, cellRange)
+		if err != nil {
+			return err
+		}
+		return format.WriteJSON(w, content)
+	}
+
 	cells, startCol, startRow, rangeStr, err := collectSheet(f, sheet, cellRange)
 	if err != nil {
 		return err
 	}
-
-	checkboxes, err := workbookCheckboxes(f.Path)
-	if err != nil {
-		return fmt.Errorf("read check boxes: %w", err)
-	}
-	boxes, err := touching(checkboxes[sheet], cellRange)
+	boxes, err := touching(over.checkboxes[sheet], cellRange)
 	if err != nil {
 		return err
 	}
-
-	if jsonOut {
-		content := buildSheetJSON(sheet, rangeStr, cells, startCol, startRow)
-		content.Checkboxes = boxes
-		return format.WriteJSON(w, content)
+	notes, err := over.notes(f, sheet, cellRange)
+	if err != nil {
+		return err
 	}
-
 	if err := readRangePlain(w, sheet, rangeStr, cells, startCol, startRow); err != nil {
 		return err
 	}
-	return format.WritePlainCheckboxes(w, boxes)
+	if err := format.WritePlainCheckboxes(w, boxes); err != nil {
+		return err
+	}
+	return format.WritePlainNotes(w, notes)
+}
+
+func readSheetJSON(
+	f *excelize.File, over overlays, sheet, cellRange string,
+) (*format.SheetJSON, error) {
+	cells, startCol, startRow, rangeStr, err := collectSheet(f, sheet, cellRange)
+	if err != nil {
+		return nil, err
+	}
+	content := buildSheetJSON(sheet, rangeStr, cells, startCol, startRow)
+	if content.Checkboxes, err = touching(over.checkboxes[sheet], cellRange); err != nil {
+		return nil, err
+	}
+	content.Notes, err = over.notes(f, sheet, cellRange)
+	return content, err
 }
 
 // collectSheet reads a sheet's cells and resolves the effective range string.

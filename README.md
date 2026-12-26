@@ -115,7 +115,7 @@ Run `xlsx-tool <command> --help` for all options. Commands are:
 | `sheets` | List sheet names |
 | `info` | Summarize workbook and sheet dimensions |
 | `find` | Locate values or formulas |
-| `read` | Read a sheet with its check boxes, a range, or a bounded cell list |
+| `read` | Read a sheet with its check boxes and notes, a range, or a bounded cell list |
 | `write` | Set one value or formula |
 | `batch` | Apply multiple writes from JSON, tick check boxes |
 | `recalc` | Recalculate formulas in place |

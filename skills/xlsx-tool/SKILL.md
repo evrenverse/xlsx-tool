@@ -32,11 +32,13 @@ Use `xlsx-tool` instead of writing a one-off spreadsheet script.
    `read` lists them after the cells. Tick them in the same `batch` with
    `"checkbox": "<name>"` instead of `"cell"`. A check box inside a cell is a
    TRUE/FALSE cell.
-4. Read every changed cell back with `--json`.
-5. Run `recalc` when a downstream reader needs refreshed formula caches but
+4. Heed the notes that `read` lists last: comments, the messages of input rules
+   and text boxes. They often say what a cell expects.
+5. Read every changed cell back with `--json`.
+6. Run `recalc` when a downstream reader needs refreshed formula caches but
    no baseline exists to compare against.
-6. If a baseline is available and LibreOffice is installed, run `validate`.
-7. Report the output path and any validation limitation.
+7. If a baseline is available and LibreOffice is installed, run `validate`.
+8. Report the output path and any validation limitation.
 
 Never overwrite the only copy of an important workbook. Do not claim complete
 format preservation without checking the resulting file.

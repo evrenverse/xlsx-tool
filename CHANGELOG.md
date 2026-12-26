@@ -9,6 +9,9 @@ Versioning and keeps an [Unreleased] section.
   them with name, label and state, `info` counts them, and `batch` ticks one with
   `{"sheet": "Form", "checkbox": "Check Box 1", "value": true}`; the cell it is
   linked to follows. Until now nothing told that a sheet had such boxes.
+- Show what a sheet tells beside its cells. `read` lists its comments, the
+  messages of its input rules and the text of its text boxes under `notes`, each
+  with the cells it stands at. Until now a rule written there went unseen.
 - Keep three things that a save lost: the check boxes inside cells, which turned
   into the text TRUE or FALSE; drop-down lists with a comma in an entry, which
   came back empty; and the older kind of password that protects the structure of
