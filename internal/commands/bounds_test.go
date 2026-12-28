@@ -105,4 +105,8 @@ func TestInfo_UndersizedDimension_CountsFormulas(t *testing.T) {
 		t.Errorf("expected 1 formula counted despite undersized dimension, got %v",
 			first["formulas"])
 	}
+	if first["dimension"] != "A1:B4" {
+		t.Errorf("expected the used range despite undersized dimension, got %v",
+			first["dimension"])
+	}
 }
