@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -222,6 +223,28 @@ func TestWriteCommand_SkipsLockedOnLegacyPasswordProtectedSheet(t *testing.T) {
 	}
 }
 
+func TestWriteCommand_SkippedLocked_PlainCellIsNotCalledAFormula(t *testing.T) {
+	path := testutil.CreateProtectedFormulaFixture(t)
+
+	// A1 is a plain locked (non-formula) cell.
+	var stdout bytes.Buffer
+	if err := runWrite(path, "Sheet1", "A1", "99", &stdout); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if out := stdout.String(); !strings.Contains(out, "Skipped") || strings.Contains(out, "formula") {
+		t.Errorf("expected a skip notice that names no formula, got:\n%s", out)
+	}
+
+	stdout.Reset()
+	changes := strings.NewReader(`[{"sheet": "Sheet1", "cell": "A1", "value": 99}]`)
+	if err := runBatchFromReader(path, changes, &stdout); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if out := stdout.String(); !strings.Contains(out, "Skipped") || strings.Contains(out, "formula") {
+		t.Errorf("batch: expected a skip notice that names no formula, got:\n%s", out)
+	}
+}
+
 // --- Structured (--json) result tests ---
 
 func TestWriteCommand_JSON_Value(t *testing.T) {
@@ -375,8 +398,8 @@ func TestWriteCommand_JSON_SkippedLocked_PlainCell(t *testing.T) {
 	}
 
 	hint, _ := cell["hint"].(string)
-	if !strings.Contains(hint, "do not treat as a blocker") {
-		t.Errorf("expected hint containing 'do not treat as a blocker', got %q", hint)
+	if !strings.Contains(hint, "not written") {
+		t.Errorf("expected hint containing 'not written', got %q", hint)
 	}
 }
 
@@ -561,6 +584,23 @@ func TestWriteCommand_WarnsNearNumericStoredAsText(t *testing.T) {
 	}
 	if strings.Contains(stdout.String(), "looks numeric") {
 		t.Errorf("coercible value must not warn, got:\n%s", stdout.String())
+	}
+}
+
+func TestCoerceCellString_WarnsOnDotAfterComma(t *testing.T) {
+	for raw, want := range map[string]float64{"1,234.56": 1.23456, "-1,234.5": -1.2345} {
+		stored, warning := coerceCellString("Sheet1", "A5", raw)
+		if stored != want {
+			t.Errorf("%q: stored value must stay %v, got %v", raw, want, stored)
+		}
+		if warning == nil || !strings.Contains(warning.Message, fmt.Sprint(want)) {
+			t.Errorf("%q: expected a warning that names the stored value, got %+v", raw, warning)
+		}
+	}
+	for _, raw := range []string{"1,234", "1.234,56", "1.234.567,89", "1234.56", "Total, approx."} {
+		if _, warning := coerceCellString("Sheet1", "A5", raw); warning != nil {
+			t.Errorf("%q must not warn, got %+v", raw, warning)
+		}
 	}
 }
 

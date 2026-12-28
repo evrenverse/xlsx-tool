@@ -26,12 +26,13 @@ func skippedLockedCell(f *excelize.File, sheet, cell string) writeResultCell {
 		entry.Formula = formula
 		entry.Hint = "locked formula cell — computes automatically; write its input cells instead"
 	} else {
-		entry.Hint = "locked cell — protected by the sheet; do not treat as a blocker"
+		entry.Hint = "locked cell — protected by the sheet, not written; go on, and name it in your report"
 	}
 	return entry
 }
 
-// NumericWarning flags a cell whose value looks numeric but was stored as text.
+// NumericWarning flags a cell whose value looks numeric but was stored as text, or
+// whose thousands comma was read as a decimal comma.
 type NumericWarning struct {
 	Sheet   string `json:"sheet"`
 	Cell    string `json:"cell"`
