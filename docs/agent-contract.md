@@ -22,8 +22,11 @@ network access.
 - JSON data is written to stdout; diagnostics are written to stderr.
 - Workbook sheet names are explicit and cell addresses use Excel A1 notation.
   A check box that lies over the cells is addressed by its name.
-- Success exits `0`. Search with no match and other command failures exit `1`;
-  diagnostics explain the category on stderr.
+- Success exits `0`; so does a write that skipped locked cells, which the result
+  lists under `skipped_locked`. Failures exit `1` with an `Error:` message on
+  stderr, including a `validate` run that finds `must_fix` errors or frozen
+  formulas. Search with no match exits `1` with the empty result on stdout and
+  nothing on stderr.
 - Agents should inspect, make a backup, perform a bounded operation, and read
   every changed cell back.
 

@@ -17,9 +17,9 @@ least filesystem access practical and keep dependencies current. The CLI does
 not use telemetry or network access at runtime.
 
 Most writes modify the input path. They are crash-safe, but they are not a
-substitute for a backup. `validate` invokes the locally installed LibreOffice
-binary on a private temporary copy and then replaces the result atomically.
-LibreOffice remains part of that command's trusted computing base.
+substitute for a backup. `recalc` and `validate` invoke the locally installed
+LibreOffice binary on a private temporary copy and then replace the result
+atomically. LibreOffice remains part of their trusted computing base.
 
 Never pass secrets as spreadsheet data unless the output file is meant to
 contain them. Review generated workbooks before sharing.

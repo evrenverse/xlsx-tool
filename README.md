@@ -48,7 +48,7 @@ running anything.
 
 ### Go
 
-Requires Go 1.25 or newer:
+Requires Go 1.26.12 or newer (`go.mod` holds the current floor):
 
 ```bash
 go install github.com/evrenverse/xlsx-tool/cmd/xlsx-tool@latest
@@ -134,7 +134,8 @@ inspection and editing commands do not require LibreOffice.
 
 - JSON goes to stdout; diagnostics go to stderr.
 - No-match searches return exit code `1`.
-- Large unscoped reads require an explicit confirmation flag.
+- Large multi-sheet reads require an explicit confirmation flag; a read of one
+  whole sheet is not limited.
 - Writes use a same-directory temporary file, `fsync`, and atomic rename.
 - Formula recalculation never uses a shared LibreOffice profile or
   `LD_PRELOAD`.

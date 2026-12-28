@@ -209,7 +209,8 @@ func findLibreOffice() (string, error) {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("LibreOffice not found; install LibreOffice or set XLSX_RECALC_BIN")
+	return "", fmt.Errorf("LibreOffice not found; install it (Debian and Ubuntu: libreoffice-calc) " +
+		"so that soffice or libreoffice is on PATH")
 }
 
 func copyFile(destinationPath, sourcePath string, mode os.FileMode) error {
