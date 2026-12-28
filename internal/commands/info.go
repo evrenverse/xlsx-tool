@@ -132,7 +132,7 @@ func runInfo(filePath string, jsonOut bool, w io.Writer) error {
 	}
 
 	for _, name := range f.GetSheetList() {
-		dim, err := f.GetSheetDimension(name)
+		dim, err := fullSheetRange(f, name)
 		if err != nil {
 			dim = "unknown"
 		}
