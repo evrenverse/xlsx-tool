@@ -45,6 +45,7 @@ func main() {
 	}
 
 	commands := [][]string{
+		{"sheets", workbook, "--json"},
 		{"info", workbook, "--json"},
 		{"find", workbook, "Grand total", "--json"},
 		{"read", workbook, "Summary", "--cells", "B1", "--json"},
