@@ -4,9 +4,10 @@ Issues and focused pull requests are welcome.
 
 ## Development
 
-1. Install Go 1.25 or newer. `make check` also needs LibreOffice (`soffice` or
-   `libreoffice` on `PATH`, package `libreoffice-calc`); the recalculation
-   tests skip without it and the coverage gate then falls below its floor.
+1. Install the Go version named in `go.mod` or newer. `make check` also needs
+   LibreOffice (`soffice` or `libreoffice` on `PATH`, package
+   `libreoffice-calc`); the recalculation tests skip without it and the
+   coverage gate then falls below its floor.
 2. Create a branch and add tests for behavior changes.
 3. Run the same local gate used by CI:
 

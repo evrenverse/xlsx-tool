@@ -30,6 +30,17 @@ Versioning and keeps an [Unreleased] section.
   and columns locks them; the saved sheet allowed them.
 - Recalculate without asking the print service. LibreOffice waited 30 seconds for
   it on every run on a machine where none answers.
+- Accept `--json` on `sheets`, as the README, the skill and `capabilities` say.
+- Warn when a value such as `1,234.56` is written as text: one comma is the
+  decimal comma, so 1.23456 is stored. The stored value stays as it was.
+- Say for each locked cell that `write` or `batch` skips whether it holds a
+  formula or a value that is now missing from the file. Until now the plain
+  output called every locked cell a formula cell.
+- Show the range that holds content as the `dimension` of `info`. Before, it was
+  the stored one, which can be wrong; an empty sheet now has an empty one.
+- Quote the sheet names in the error for an unknown sheet.
+- Describe in the help and the skill what `find` compares with, which cells a
+  write skips, when formula results are stale and which reads are limited.
 
 ## [0.1.0] - 2026-07-24
 

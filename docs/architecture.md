@@ -16,7 +16,7 @@ validation + bounded addressing
 Excelize workbook model
         |
         v
-same-directory temporary file -> reopen/check -> fsync -> atomic rename
+same-directory temporary file -> fsync -> atomic rename
 ```
 
 Excelize drops parts of a workbook it does not know. After it has written the

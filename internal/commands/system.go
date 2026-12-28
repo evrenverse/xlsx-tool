@@ -114,7 +114,7 @@ func NewCapabilitiesCmd(version string) *cobra.Command {
 			fmt.Fprintln(cmd.OutOrStdout(), "Addressing: sheet names, A1 cell references and names of check boxes")
 			fmt.Fprintln(cmd.OutOrStdout(), "Writes: validated, fsynced, and atomically published")
 			fmt.Fprintln(cmd.OutOrStdout(), "Runtime network access: none")
-			fmt.Fprintln(cmd.OutOrStdout(), "Optional dependency: LibreOffice (validate only)")
+			fmt.Fprintln(cmd.OutOrStdout(), "Optional dependency: LibreOffice (recalc and validate only)")
 			return nil
 		},
 	}
@@ -194,7 +194,7 @@ func NewDoctorCmd(version string) *cobra.Command {
 				}
 			}
 			if !libreOffice.OK {
-				libreOffice.Detail = "not found; required only for validate"
+				libreOffice.Detail = "not found; required only for recalc and validate"
 			}
 			checks = append(checks, libreOffice)
 

@@ -13,7 +13,9 @@ document tools when the task only concerns XLSX files.
    xlsx-tool --version
    ```
 
-3. For a source checkout, run `make check` before using the build.
+3. For a source checkout, run `make check` before using the build. It needs
+   LibreOffice (package `libreoffice-calc`): without it the recalculation tests
+   skip and the coverage gate fails.
 4. Install the project skill only when the user wants it:
 
    ```bash

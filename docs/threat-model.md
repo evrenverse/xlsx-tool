@@ -11,15 +11,15 @@
 The input workbook is untrusted. Excelize and the Go ZIP/XML stack are inside
 the parser trust boundary. The local filesystem is trusted only to the
 permissions of the current process. LibreOffice joins the trusted computing
-base only for `validate`.
+base only for `recalc` and `validate`.
 
 ## Main threats and controls
 
 | Threat | Control |
 | --- | --- |
 | ZIP/XML resource exhaustion | Compressed and expanded-size limits; bounded JSON batches and reads |
-| Partial or corrupt output | Same-directory temporary file, reopen check, sync, atomic rename |
-| Context flooding | Scoped read commands and explicit confirmation for large output |
+| Partial or corrupt output | Same-directory temporary file, sync, atomic rename |
+| Context flooding | Scoped read commands and explicit confirmation for large multi-sheet reads |
 | Shared LibreOffice state or macro side effects | Private temporary profile and isolated copy |
 | Dependency compromise | Lockfile, Dependabot, dependency review, CodeQL, govulncheck, pinned Actions |
 | Release substitution | Checksums, SBOM, GitHub artifact provenance attestations |

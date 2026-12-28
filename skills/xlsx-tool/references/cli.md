@@ -30,8 +30,12 @@ After the cells, `read` lists the notes of the sheet or of the range (`notes` in
 JSON): comments, the messages of input rules and the text of text boxes, each
 with the cells it stands at. `--cell` and `--cells` leave them out.
 
-`find` returns exit code 1 when nothing matches. Large multi-sheet reads require
-`--confirm-large`.
+`find` returns exit code 1 when nothing matches. It compares with the text a cell
+displays, number format applied: a cell showing `1,250.00` is not found by
+`1250`.
+
+Multi-sheet reads over 10,000 cells require `--confirm-large`. A read of one
+whole sheet is not limited: check its dimension with `info` first.
 
 ## Editing
 
@@ -56,6 +60,11 @@ work in place of the name.
 Inspect `xlsx-tool batch --help` and `xlsx-tool schema batch` before
 constructing the JSON payload. Writes replace the target atomically after a
 successful save.
+
+Pass numbers without thousands separators, in `batch` as JSON numbers. A single
+comma is read as the decimal comma: `"1,234"` is stored as 1.234, and
+`"1,234.56"` as 1.23456 with an entry in `warnings`. Dates stay text; write the
+Excel serial number into a cell with a date format.
 
 ## Recalculation
 

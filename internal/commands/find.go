@@ -74,6 +74,9 @@ Matching:
   --exact      case-sensitive full-cell match
   --formulas   additionally search formula strings (e.g. find "SUM(")
 
+The search compares with the text a cell displays, number format applied:
+a cell showing "1,250.00" or "22.50%" is not found by 1250 or 0.225.
+
 At most --max matches are listed (default 50). When more exist, the
 output states "(showing first N of M matches — raise --max)".
 

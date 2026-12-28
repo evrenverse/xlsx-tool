@@ -2,11 +2,11 @@
 
 | Area | Supported |
 | --- | --- |
-| Go | 1.25 and newer |
+| Go | 1.26.12 and newer |
 | Operating systems | Linux |
 | Architecture releases | amd64 and arm64 |
 | Document format | `.xlsx` OOXML workbooks |
-| Optional integration | LibreOffice for `validate` |
+| Optional integration | LibreOffice for `recalc` and `validate` |
 
 CI runs tests and builds on Linux, including a job without the optional
 integration installed. The primary job also runs the race detector, coverage gate, agent eval, and a real LibreOffice

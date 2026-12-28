@@ -100,7 +100,7 @@ messages of input rules and text boxes, each with the cells it stands at.`,
 		"Read every sheet in the workbook (workbook order)")
 	cmd.Flags().BoolVar(&opts.jsonOut, "json", false, "Output as JSON instead of plain text")
 	cmd.Flags().BoolVar(&opts.confirmLarge, "confirm-large", false,
-		"Allow a --sheets/--all-sheets read that spans a very large number of cells")
+		"Allow a --sheets/--all-sheets read that spans more than 10,000 cells")
 
 	return cmd
 }
@@ -228,8 +228,9 @@ func guardMultiSheetSize(f *excelize.File, sheets []string, opts readOptions) er
 	return fmt.Errorf(
 		"%s spans ~%d cells across %d sheet(s) — this can emit a very large output "+
 			"(potentially millions of tokens) and overflow the agent context window.\n"+
-			"Either re-run with --confirm-large to force it, or scope the read: a single "+
-			"sheet (positional arg), --range A1:D50, or --cells C21,L21.\n"+
+			"Either re-run with --confirm-large to force it, or scope the read: "+
+			"--range A1:D50, --cells C21,L21, or a single small sheet (positional arg; "+
+			"a single sheet is not limited).\n"+
 			"Run \"xlsx-tool info <file>\" first to see per-sheet dimensions.",
 		mode, est, len(sheets))
 }
@@ -285,7 +286,7 @@ func verifySheet(f *excelize.File, sheet string) error {
 	idx, err := f.GetSheetIndex(sheet)
 	if err != nil || idx == -1 {
 		available := f.GetSheetList()
-		return fmt.Errorf("sheet not found: %q\nAvailable sheets: %v", sheet, available)
+		return fmt.Errorf("sheet not found: %q\nAvailable sheets: %q", sheet, available)
 	}
 	return nil
 }
