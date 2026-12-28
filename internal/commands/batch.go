@@ -63,12 +63,17 @@ A cell the box is linked to is set with it. A check box inside a cell is a
 normal cell: write true or false to it.
 
 String values are coerced like the 'write' command: a European "1.234,56"
-becomes the number 1234.56, "true" becomes a boolean, and so on. A "="-
-prefixed string stays literal text. To store a numeric-looking string
-verbatim (IDs with leading zeros, "5,94 %"), use 'write --string'.
+becomes the number 1234.56, "true" becomes a boolean, and so on. A US
+"1,234.56" is misread as 1.23456 and reported under "warnings", "1,234" as
+1.234 without a warning: pass numbers as JSON numbers. A "="-prefixed
+string stays literal text. To store a numeric-looking string verbatim (IDs
+with leading zeros, "5,94 %"), use 'write --string'.
 
 All referenced sheets are validated before any changes are applied.
 If a sheet doesn't exist, the command fails without modifying the file.
+Locked cells on a protected sheet are skipped while the other changes are
+applied, and the exit code stays 0: check "skipped_locked" in the --json
+result.
 
 Use "-" as the JSON path to read from stdin — useful for piping
 from other tools or AI agents.
@@ -77,8 +82,8 @@ Use --json for a structured result ({"written", "skipped_locked",
 "warnings"}) instead of prose — easier for agents to verify. Formulas
 in JSON results are reported without the leading "=" (as stored by
 Excel), matching the read and find commands. Formula caches are not
-recalculated — run 'validate' (LibreOffice recalc) before reading
-computed sums.`,
+recalculated: dependent formulas keep their old result. Run 'recalc', or
+'validate' if you have a baseline, before reading computed sums.`,
 		Example: `  # Write from a JSON file
   xlsx-tool batch report.xlsx changes.json
 
@@ -185,7 +190,7 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 		if err != nil || idx == -1 {
 			available := f.GetSheetList()
 			return fmt.Errorf(
-				"sheet not found: %q (cell %s)\nAvailable sheets: %v",
+				"sheet not found: %q (cell %s)\nAvailable sheets: %q",
 				ch.Sheet, ch.Cell, available,
 			)
 		}
@@ -336,15 +341,7 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 			result.Written = append(result.Written, cell)
 		}
 		for _, ch := range blocked {
-			if ch.Checkbox != "" {
-				result.SkippedLocked = append(result.SkippedLocked, writeResultCell{
-					Sheet: ch.Sheet, Checkbox: ch.Checkbox,
-					Hint: "linked to a locked cell — Excel does not let a user tick it either",
-				})
-				continue
-			}
-			result.SkippedLocked = append(result.SkippedLocked,
-				skippedLockedCell(f, ch.Sheet, ch.Cell))
+			result.SkippedLocked = append(result.SkippedLocked, skippedLocked(f, ch))
 		}
 		result.Warnings = warnings
 		return result.emit(w)
@@ -361,12 +358,22 @@ func runBatchFromReaderOpts(xlsxPath string, r io.Reader, opts batchOptions, w i
 	if len(blocked) > 0 {
 		fmt.Fprintf(w, "Skipped (locked on protected sheet — not written): %d cells\n", len(blocked))
 		for _, ch := range blocked {
-			fmt.Fprintf(w, "  - %s\n", ch.target())
+			fmt.Fprintf(w, "  - %s: %s\n", ch.target(), skippedLocked(f, ch).Hint)
 		}
-		fmt.Fprintln(w, "These cells are protected formula/total cells. They compute "+
-			"themselves from the input cells — do not try to unlock them or edit the XML.")
+		fmt.Fprintln(w, "Do not try to unlock them or edit the XML.")
 	}
 	writeNumericWarnings(w, warnings)
 
 	return nil
+}
+
+// skippedLocked describes a change that a locked cell refused.
+func skippedLocked(f *excelize.File, ch BatchChange) writeResultCell {
+	if ch.Checkbox != "" {
+		return writeResultCell{
+			Sheet: ch.Sheet, Checkbox: ch.Checkbox,
+			Hint: "linked to a locked cell — Excel does not let a user tick it either",
+		}
+	}
+	return skippedLockedCell(f, ch.Sheet, ch.Cell)
 }

@@ -29,11 +29,19 @@ Beware the coercion edge cases — the echo always shows the STORED value:
   "42"          -> integer 42
   "00123"       -> integer 123 (leading zeros lost!)
   "3.14"        -> float 3.14
+  "1.234,56"    -> float 1234.56 (one comma is the decimal comma, dots are
+                   thousands separators)
+  "1,234"       -> float 1.234 (never a thousands comma)
+  "1,234.56"    -> float 1.23456 with a warning (a US number is misread;
+                   pass "1234.56")
+  "2026-12-25"  -> string (dates are not detected; write the Excel serial
+                   number, here 46381, into a cell with a date format)
   "1e5"         -> float 100000
   "0x1p-2"      -> float 0.25
   "true", "t"   -> boolean true
   "=SUM(B1:B2)" -> formula (a leading "=" is always written as a formula;
-                   no cached value is computed until 'validate' recalcs)
+                   no cached value is computed until 'recalc' or
+                   'validate' runs)
   "anything"    -> string
 
 Use --string to store the value as a literal string with NO coercion and
@@ -41,14 +49,17 @@ NO formula interpretation (IDs with leading zeros, texts starting with
 "="). batch's explicit "value" field behaves the same way.
 
 Existing formatting, formulas, and other cells are preserved.
+A locked cell on a protected sheet is skipped, not written, and the exit
+code stays 0: check "skipped_locked" in the --json result. Excel locks
+cells by default, so this can be an input or a label, not only a formula.
 For writing multiple cells at once, use the 'batch' command instead.
 
 Use --json for a structured result ({"written", "skipped_locked",
 "warnings"}) instead of prose — easier for agents to verify. Formulas
 in JSON results are reported without the leading "=" (as stored by
 Excel), matching the read and find commands. Formula caches are not
-recalculated — run 'validate' (LibreOffice recalc) before reading
-computed sums.`,
+recalculated: dependent formulas keep their old result. Run 'recalc', or
+'validate' if you have a baseline, before reading computed sums.`,
 		Example: `  # Write a string
   xlsx-tool write report.xlsx Sheet1 A1 "Project Name"
 
@@ -99,7 +110,7 @@ func runWriteOpts(filePath, sheet, cell, value string, opts writeOptions, w io.W
 	idx, err := f.GetSheetIndex(sheet)
 	if err != nil || idx == -1 {
 		available := f.GetSheetList()
-		return fmt.Errorf("sheet not found: %q\nAvailable sheets: %v", sheet, available)
+		return fmt.Errorf("sheet not found: %q\nAvailable sheets: %q", sheet, available)
 	}
 
 	result := newWriteResult()
@@ -114,8 +125,8 @@ func runWriteOpts(filePath, sheet, cell, value string, opts writeOptions, w io.W
 			return result.emit(w)
 		}
 		fmt.Fprintf(w, "Skipped (locked on protected sheet — not written): %s!%s\n", sheet, cell)
-		fmt.Fprintln(w, "This is a protected formula/total cell. It computes itself from the "+
-			"input cells — do not try to unlock it or edit the XML.")
+		fmt.Fprintln(w, result.SkippedLocked[0].Hint)
+		fmt.Fprintln(w, "Do not try to unlock it or edit the XML.")
 		return nil
 	}
 
@@ -258,15 +269,25 @@ func parseValue(s string) any {
 // "near-numeric value stored as text" warning (used in both plain and JSON output).
 const numericTextWarningMessage = "looks numeric but was written as TEXT — formulas " +
 	"referencing it will break (#VALUE!). Write a plain number (e.g. 23.45 or 23,45) " +
-	"or use --string to silence."
+	"or use 'write --string' to store it as text without this warning."
 
 // coerceCellString coerces a raw string cell value to a number/bool when possible
-// and returns an optional warning when it looks numeric but stayed text.
+// and returns an optional warning when it looks numeric but stayed text, or when a
+// dot after the comma ("1,234.56") says that the comma was a thousands separator.
 func coerceCellString(sheet, cell, raw string) (any, *NumericWarning) {
 	stored := parseValue(raw)
 	if looksNumericButUnparseable(raw) {
 		return stored, &NumericWarning{
 			Sheet: sheet, Cell: cell, Value: raw, Message: numericTextWarningMessage,
+		}
+	}
+	number, isFloat := stored.(float64)
+	comma := strings.IndexByte(raw, ',')
+	if isFloat && comma >= 0 && strings.LastIndexByte(raw, '.') > comma {
+		return stored, &NumericWarning{
+			Sheet: sheet, Cell: cell, Value: raw,
+			Message: fmt.Sprintf("was read with a decimal comma and stored as %v — if the "+
+				"comma separates thousands, write the number without it", number),
 		}
 	}
 	return stored, nil

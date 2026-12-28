@@ -365,8 +365,8 @@ func TestBatchCommand_JSON_SkippedLocked_PlainCell(t *testing.T) {
 	}
 
 	hint, _ := cell["hint"].(string)
-	if !strings.Contains(hint, "do not treat as a blocker") {
-		t.Errorf("expected hint containing 'do not treat as a blocker', got %q", hint)
+	if !strings.Contains(hint, "not written") {
+		t.Errorf("expected hint containing 'not written', got %q", hint)
 	}
 }
 
