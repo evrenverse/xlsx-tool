@@ -5,6 +5,15 @@ Versioning and keeps an [Unreleased] section.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+Replaces 0.1.0, until now the only version that
+`go install github.com/evrenverse/xlsx-tool/cmd/xlsx-tool@latest` found. If you
+use it, install this one.
+
+- Recalculate workbooks that already carry formula results. In 0.1.0 `recalc` and
+  `validate` left such results in place and reported success, so totals stayed
+  old after a changed input.
 - Show and set the check boxes that lie over the cells of a sheet. `read` lists
   them with name, label and state, `info` counts them, and `batch` ticks one with
   `{"sheet": "Form", "checkbox": "Check Box 1", "value": true}`; the cell it is
@@ -39,6 +48,8 @@ Versioning and keeps an [Unreleased] section.
 - Show the range that holds content as the `dimension` of `info`. Before, it was
   the stored one, which can be wrong; an empty sheet now has an empty one.
 - Quote the sheet names in the error for an unknown sheet.
+- Update Excelize to 2.11.1 and the golang.org/x modules. Building needs Go
+  1.26.12 or newer.
 - Describe in the help and the skill what `find` compares with, which cells a
   write skips, when formula results are stale and which reads are limited.
 
@@ -60,5 +71,6 @@ Versioning and keeps an [Unreleased] section.
 - Add architecture, threat-model, compatibility, release, support, governance,
   and public-publishing documentation.
 
-[Unreleased]: https://github.com/evrenverse/xlsx-tool/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/evrenverse/xlsx-tool/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/evrenverse/xlsx-tool/releases/tag/v0.2.0
 [0.1.0]: https://github.com/evrenverse/xlsx-tool/releases/tag/v0.1.0
